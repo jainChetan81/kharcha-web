@@ -638,7 +638,7 @@ Checked kharcha.chetan-vps.tech at 1512px, 1200px and 390px against the canvas. 
 
 ## 22. Differences from the design guide
 
-`~/Documentation/frontend/design.md` is the cross-project default; this file wins where they differ. Recorded exceptions:
+`~/Documentation/30-dev/frontend/design.md` is the cross-project default; this file wins where they differ. Recorded exceptions:
 
 - **Fonts:** Newsreader for figures and titles, IBM Plex Sans and Mono, not Geist (brand choice, §3).
 - **Type scale:** 12 sizes, not 6. Body is 15, inputs 16 (stops iOS zoom), and hero figures 34–56 in Newsreader. Nothing below `caption` (12).
