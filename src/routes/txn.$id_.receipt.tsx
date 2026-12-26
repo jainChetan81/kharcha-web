@@ -247,7 +247,7 @@ function Receipt() {
       if (file.type.startsWith("image/")) {
         setDrafts((old) => [...old, { file, url: URL.createObjectURL(file), rotate: 0 }]);
         setCrop(null);
-      } else void sendPdf(file);
+      } else void sendBytes(file);
     }
   };
   const sendBytes = async (uploadFile: File) => {
@@ -266,9 +266,6 @@ function Receipt() {
     } finally {
       setBusy(false);
     }
-  };
-  const sendPdf = async (file: File) => {
-    await sendBytes(file);
   };
   const addCropped = async () => {
     const draft = drafts[0];
