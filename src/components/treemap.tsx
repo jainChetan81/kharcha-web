@@ -9,8 +9,7 @@ export function Treemap({ rows, month, reviewOther = 0 }: { rows: Category[]; mo
   if (!total) return <p className="text-control text-ink-2">No spending this month.</p>;
   const other = ranked.find((row) => row.category === "Other");
   const second = ranked.find((row) => row !== other);
-  const tiles = [...(other ? [other] : []), ...(second ? [second] : [])];
-  if (!other) tiles.splice(0, tiles.length, ...ranked.slice(0, 2));
+  const tiles = other ? [other, ...(second ? [second] : [])] : ranked.slice(0, 2);
   const rest = ranked.filter((row) => !tiles.includes(row));
   const large = Math.max(24, Math.min(76, Math.round((tiles[0].total / total) * 100)));
   const main = (row: Category) => (

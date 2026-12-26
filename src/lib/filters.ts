@@ -1,9 +1,8 @@
 // Client-safe URL filters shared by Activity, Insights and Ask. Server twin: listSchema/scopeSchema in db/queries.ts.
 import { z } from "zod";
 
-import { realDay as realDayFn } from "./dates.ts";
-/** Same check as the server's realDate, so a URL the client accepts never 400s. */
-const realDay = (value: string) => realDayFn(value);
+// Same check as the server's realDate, so a URL the client accepts never 400s.
+import { realDay } from "./dates.ts";
 const day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
