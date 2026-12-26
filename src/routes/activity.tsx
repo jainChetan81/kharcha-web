@@ -15,7 +15,7 @@ import { Button, CategoryDot, Empty } from "../components/ui";
 import { card, money, rangeLabel, thisMonth, time, transactionSourceLabels, weekdayDate } from "../lib/format";
 import { ordered, pickScope, scopeShape, shortCategory } from "../lib/filters";
 import { getActivityMeta } from "../server/daily/fns";
-import { deleteTransaction, getTransactions, getTransactionSummary, restoreTransaction } from "../server/fns";
+import { deleteTransaction, getActivity, getTransactionSummary, restoreTransaction } from "../server/fns";
 
 const activitySearch = ordered(
   scopeShape.extend({
@@ -26,27 +26,41 @@ const activitySearch = ordered(
 );
 
 type ActivitySearch = z.infer<typeof activitySearch>;
-type Row = Awaited<ReturnType<typeof getTransactions>>[number] & { originalTotal?: number };
+type Row = Awaited<ReturnType<typeof getActivity>>["rows"][number] & { originalTotal?: number };
+
+// The server query for one Activity view. The loader and the meaning follow-up must ask for the same rows.
+function activityQuery(search: ActivitySearch) {
+  const month = search.from || search.to ? undefined : (search.month ?? (search.ids?.length || search.merchant ? undefined : thisMonth()));
+  return { ...search, month, withRaw: true };
+}
 
 export const Route = createFileRoute("/activity")({
   validateSearch: activitySearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const month = deps.from || deps.to ? undefined : (deps.month ?? (deps.ids?.length || deps.merchant ? undefined : thisMonth()));
-    const query = { ...deps, month, withRaw: true };
-    const [rows, summary, meta] = await Promise.all([
-      getTransactions({ data: query }),
-      getTransactionSummary({ data: query }),
+    // A search answers from text at once; the meaning lookup (an embeddings call, about 1 s) follows in the page.
+    const [list, meta] = await Promise.all([
+      getActivity({ data: { ...activityQuery(deps), fast: Boolean(deps.search) } }),
       getActivityMeta(),
     ]);
-    return { rows, summary, meta };
+    return { ...list, meta };
   },
   component: Activity,
 });
 
 function Activity() {
-  const { rows, summary, meta } = Route.useLoaderData();
+  const loaded = Route.useLoaderData();
+  const { meta } = loaded;
   const search = Route.useSearch();
+  // Rows and summary with the meaning matches, fetched after a load that came back with text matches only.
+  // It counts only for the loader result it was fetched for, so a later load (delete, refresh) wins.
+  const [withMeaning, setWithMeaning] = useState<{ base: typeof loaded; rows: typeof loaded.rows; summary: typeof loaded.summary } | null>(
+    null,
+  );
+  const complete = withMeaning?.base === loaded ? withMeaning : null;
+  const rows = complete?.rows ?? loaded.rows;
+  const summary = complete?.summary ?? loaded.summary;
+  const meaningPending = loaded.meaningPending && !complete;
   const router = useRouter();
   const online = useOnline();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -85,6 +99,23 @@ function Activity() {
     if ((search.search ?? "") !== query.trim()) setQuery(search.search ?? "");
     if (search.search) setSearchOpen(true);
   }
+  // Text matches are on screen; ask again and wait for the meaning matches. This runs outside the loader,
+  // so a failed request keeps the text matches and does not show the route error.
+  const [meaningFailed, setMeaningFailed] = useState<typeof loaded | null>(null);
+  useEffect(() => {
+    if (!loaded.meaningPending) return;
+    let current = true;
+    getActivity({ data: activityQuery(search) })
+      .then((list) => {
+        if (current) setWithMeaning({ base: loaded, rows: list.rows, summary: list.summary });
+      })
+      .catch(() => {
+        if (current) setMeaningFailed(loaded);
+      });
+    return () => {
+      current = false;
+    };
+  }, [loaded, search]);
   useEffect(() => {
     if (!searchOpen) return;
     const timer = window.setTimeout(() => searchRef.current?.focus(), 30);
@@ -297,6 +328,21 @@ function Activity() {
             <div className="mt-3">
               <SummaryStrip summary={summary} colors={colors} scope={pickScope(search)} />
             </div>
+            {/* Text matches are on screen, but the rows and totals are not final until the meaning matches join them. */}
+            {meaningPending && rows.length > 0 && (
+              <p role="status" className="m-0 mt-2 text-caption text-ink-2">
+                {meaningFailed === loaded ? (
+                  <>
+                    Couldn’t search similar merchants. These are the text matches only.{" "}
+                    <button type="button" className="underline" onClick={() => void router.invalidate()}>
+                      Retry
+                    </button>
+                  </>
+                ) : (
+                  "Looking for similar merchants…"
+                )}
+              </p>
+            )}
 
             {!online && (
               <p role="status" className="mt-3 mb-0 text-meta text-ink-2">
@@ -336,6 +382,19 @@ function Activity() {
                         </section>
                       ))}
                 </div>
+              ) : meaningPending && meaningFailed !== loaded ? (
+                // No text match; the meaning matches are still loading. "Nothing matches" would be wrong here.
+                <Empty text="Looking for similar merchants…" />
+              ) : meaningPending ? (
+                // No text match and the follow-up request failed: the search did not finish.
+                <Empty
+                  text="Couldn’t search similar merchants."
+                  action={
+                    <Button variant="outline" onClick={() => void router.invalidate()}>
+                      Retry
+                    </Button>
+                  }
+                />
               ) : (
                 <Empty
                   text={search.tripId ? "No transactions match this trip with the current filters." : "Nothing matches these filters."}

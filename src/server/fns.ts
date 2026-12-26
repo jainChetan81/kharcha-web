@@ -72,6 +72,24 @@ export const getTransactions = createServerFn({ method: "GET" })
     return rows.map((r) => ({ ...r, splits: splits[r.id] ?? [] }));
   });
 
+/**
+ * Activity's rows and summary in one call, so both come from the same meaning lookup. With `fast`, a search
+ * word with no stored vector answers from text alone and sets `meaningPending`; the page then asks again without `fast`.
+ */
+export const getActivity = createServerFn({ method: "GET" })
+  .validator(listSchema.safeExtend({ withRaw: z.boolean().optional(), fast: z.boolean().optional() }))
+  .handler(async ({ data: { fast, ...data } }) => {
+    const db = getDb();
+    const q = await withMeaning(db, { ...data, limit: 500 }, fast);
+    const rows = await listTxns(db, q);
+    const summary = await summarizeTxns(db, q);
+    const splits = await splitsByTxnIds(
+      db,
+      rows.map((r) => r.id),
+    );
+    return { rows: rows.map((r) => ({ ...r, splits: splits[r.id] ?? [] })), summary, meaningPending: q.meaningPending === true };
+  });
+
 export const getTransactionSummary = createServerFn({ method: "GET" })
   .validator(listSchema)
   .handler(async ({ data }) => {

@@ -84,10 +84,27 @@ export function pickMerchants(scored: { merchant: string; score: number }[], flo
 
 const recent = new Map<string, { at: number; result: Promise<string[]> }>();
 
-export async function withMeaning<T extends { search?: string }>(db: Db, q: T): Promise<T & { meaningMerchants?: string[] }> {
-  if (!q.search) return q as T & { meaningMerchants?: string[] };
-  const meaningMerchants = await merchantsByMeaning(db, q.search);
-  return { ...q, meaningMerchants };
+// Fast mode waits this long at most: enough for a stored query vector, never enough for the network.
+const FAST_WAIT_MS = 50;
+
+/**
+ * Adds the merchants that match the search by meaning. `fast` (Activity's first load of a word) does not wait
+ * for the embeddings call: it answers `meaningPending` and the lookup goes on, so a second call can pick it up.
+ */
+export async function withMeaning<T extends { search?: string }>(
+  db: Db,
+  q: T,
+  fast = false,
+): Promise<T & { meaningMerchants?: string[]; meaningPending?: boolean }> {
+  if (!q.search) return q as T & { meaningMerchants?: string[]; meaningPending?: boolean };
+  const lookup = merchantsByMeaning(db, q.search);
+  if (!fast) return { ...q, meaningMerchants: await lookup };
+  // The timer is not cleared: 50 ms with nothing to do when it fires.
+  const late = new Promise<undefined>((resolve) => {
+    setTimeout(resolve, FAST_WAIT_MS);
+  });
+  const meaningMerchants = await Promise.race([lookup, late]);
+  return meaningMerchants ? { ...q, meaningMerchants } : { ...q, meaningPending: true };
 }
 
 export function merchantsByMeaning(db: Db, search: string): Promise<string[]> {
@@ -104,11 +121,33 @@ export function merchantsByMeaning(db: Db, search: string): Promise<string[]> {
   return result.then((r) => r ?? []);
 }
 
+// Query vectors by search text. A vector depends only on the text and MODEL, so it never goes stale;
+// the 60 s `recent` cache above still bounds how old the merchant list can be. About 3 KB each.
+const queryVectors = new Map<string, Float32Array>();
+const QUERY_VECTORS_MAX = 300;
+
+async function queryVector(db: Db, text: string): Promise<Float32Array | undefined> {
+  const hit = queryVectors.get(text);
+  if (hit) {
+    // AI switched off (env or cap 0) still stops meaning search, as an uncached call would.
+    if (!aiEnabled() || (await aiConfig(db)).cap === 0) return undefined;
+    // Move to the newest slot so the oldest unused text leaves first.
+    queryVectors.delete(text);
+    queryVectors.set(text, hit);
+    return hit;
+  }
+  // Short timeout: a slow 9Router must not hold up plain text search.
+  const [vector] = (await embed(db, [QUERY + text], 4_000)) ?? [];
+  if (!vector) return undefined;
+  queryVectors.set(text, vector);
+  if (queryVectors.size > QUERY_VECTORS_MAX) queryVectors.delete(queryVectors.keys().next().value as string);
+  return vector;
+}
+
 async function lookup(db: Db, search: string): Promise<string[] | null> {
   const text = search.trim();
   if (text.length < 3 || /^[\d\s.,₹-]+$/.test(text)) return [];
-  // Short timeout: a slow 9Router must not hold up plain text search.
-  const [query] = (await embed(db, [QUERY + text], 4_000)) ?? [];
+  const query = await queryVector(db, text);
   if (!query) return null;
   const rows = await db
     .select({ merchant: merchantVectors.merchant, vector: merchantVectors.vector })
