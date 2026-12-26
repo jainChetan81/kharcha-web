@@ -79,18 +79,15 @@ export function Pwa() {
         .register("/sw.js")
         .then((reg) => {
           const offer = (worker: ServiceWorker) => {
-            const show = () => {
-              // Never reload over an open sheet or form; check again shortly.
-              if (editingNow()) return void setTimeout(show, 5000);
-              snack("New version ready", {
-                label: "Reload",
-                onClick: () => {
-                  worker.postMessage("skip-waiting");
-                  navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
-                },
-              });
-            };
-            show();
+            // Never reload over an open sheet or form; check again shortly.
+            if (editingNow()) return void setTimeout(offer, 5000, worker);
+            snack("New version ready", {
+              label: "Reload",
+              onClick: () => {
+                worker.postMessage("skip-waiting");
+                navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+              },
+            });
           };
           if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
           reg.addEventListener("updatefound", () => {
@@ -118,19 +115,18 @@ export function Pwa() {
 
 export function IosInstallSheet({ onClose }: { onClose: () => void }) {
   const steps = [
-    ["Tap", "•••  in the address bar", ""],
-    ["Tap", "Share", ""],
-    ["Choose", "Add to Home Screen", ""],
+    ["Tap", "•••  in the address bar"],
+    ["Tap", "Share"],
+    ["Choose", "Add to Home Screen"],
   ] as const;
   return (
     <Sheet title="Put Kharcha on your home screen" onClose={onClose}>
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {steps.map(([pre, bold, post], i) => (
+        {steps.map(([pre, bold], i) => (
           <li key={bold} className="flex items-center gap-3 border-b border-hairline pb-3 text-body">
             <span className="font-serif text-section text-brand">{i + 1}</span>
             <span>
               {pre} <strong className="font-semibold">{bold}</strong>
-              {post}
             </span>
           </li>
         ))}

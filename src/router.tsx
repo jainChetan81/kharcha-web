@@ -20,7 +20,6 @@ export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
-    defaultPreload: false,
     defaultPendingComponent: RoutePending,
     defaultErrorComponent: RouteError,
   });

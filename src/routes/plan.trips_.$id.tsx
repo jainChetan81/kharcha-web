@@ -22,18 +22,16 @@ function Trip() {
   const daily = rows.filter((row) => row.daily);
   const outside = rows.filter((row) => !row.daily);
   const totals = new Map<string, number>();
-  for (const row of daily) totals.set(row.date.slice(0, 10), (totals.get(row.date.slice(0, 10)) ?? 0) + row.amount);
+  for (const row of daily) {
+    const day = row.date.slice(0, 10);
+    totals.set(day, (totals.get(day) ?? 0) + row.amount);
+  }
   const byDay = [...totals];
-  const onSave: ComponentProps<typeof TripForm>["onSave"] = saveWithSnack(
-    async (value) => {
-      await saveTrip({ data: { ...value, id: trip.id } });
-      snack("Trip saved.");
-      void router.invalidate();
-    },
-    () => {
-      throw new Error("Couldn't save trip");
-    },
-  );
+  const onSave: ComponentProps<typeof TripForm>["onSave"] = saveWithSnack(async (value) => {
+    await saveTrip({ data: { ...value, id: trip.id } });
+    snack("Trip saved.");
+    void router.invalidate();
+  });
   const end = async () => {
     if (ending || !window.confirm(`End ${trip.name}?`)) return;
     setEnding(true);

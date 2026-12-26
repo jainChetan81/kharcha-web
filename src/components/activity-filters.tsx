@@ -60,6 +60,7 @@ const statusOptions: { id: Status; label: string }[] = [
   { id: "split", label: "Split" },
   { id: "reimbursable", label: "Reimbursable" },
 ];
+const statusesOf = (s: SearchState): Status[] => [...new Set([...(s.status ?? []), ...(s.review ? (["review"] as const) : [])])];
 const compactRange = (s: SearchState) =>
   s.min !== undefined || s.max !== undefined
     ? `${s.min === undefined ? "" : money(s.min)}${s.min !== undefined && s.max !== undefined ? "–" : ""}${s.max === undefined ? "" : money(s.max)}`
@@ -75,8 +76,7 @@ function appliedChips(s: SearchState, trips: Props["trips"], partialDateLabel = 
   if (s.type) chips.push({ name: "Type", value: typeOptions.find(([key]) => key === s.type)?.[1] ?? s.type });
   if (s.tripId) chips.push({ name: "Trip", value: trips.find((trip) => trip.id === s.tripId)?.name ?? "Trip" });
   if (s.min !== undefined || s.max !== undefined) chips.push({ name: "Amount", value: compactRange(s) });
-  const statuses = [...new Set([...(s.status ?? []), ...(s.review ? (["review"] as const) : [])])];
-  statuses.forEach((value) => {
+  statusesOf(s).forEach((value) => {
     chips.push({ name: "Status", value: statusOptions.find((option) => option.id === value)?.label ?? value, key: value });
   });
   return chips;
@@ -87,8 +87,7 @@ function removeAppliedChip(s: SearchState, name: Filter, key?: string): Partial<
     return { categories: next.length ? next : undefined, category: undefined };
   }
   if (name === "Status" && key) {
-    const statuses = [...new Set([...(s.status ?? []), ...(s.review ? (["review"] as const) : [])])];
-    const next = statuses.filter((value) => value !== key);
+    const next = statusesOf(s).filter((value) => value !== key);
     return { status: next.length ? next : undefined, review: undefined };
   }
   return without(s, name);
@@ -96,26 +95,14 @@ function removeAppliedChip(s: SearchState, name: Filter, key?: string): Partial<
 const chipBase =
   "inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border px-3 text-meta font-medium whitespace-nowrap transition-transform duration-150 active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-2";
 
-function FilterPill({
-  label,
-  active,
-  onClick,
-  icon,
-  value,
-}: {
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-  icon?: React.ReactNode;
-  value?: string;
-}) {
+function FilterPill({ active, onClick, icon, value }: { active?: boolean; onClick: () => void; icon?: React.ReactNode; value: string }) {
   return (
     <button type="button" onClick={onClick} className={`${chipBase} min-h-11 border-transparent p-1.5`}>
       <span
         className={`${chipBase} min-h-9 gap-1.5 px-3 ${active ? "border-brand bg-brand text-on-brand" : "border-field bg-card text-ink"}`}
       >
         {icon}
-        {value ?? label}
+        {value}
       </span>
     </button>
   );
@@ -157,7 +144,6 @@ function activeCount(s: SearchState, name: Filter) {
   return s.status?.length ?? Number(Boolean(s.review));
 }
 function summaryValue(s: SearchState, name: Filter, trips: Props["trips"]) {
-  if (name === "Sort") return sortOptions.find(([k]) => k === (s.sort ?? "newest"))?.[1] ?? "Newest first";
   if (name === "Date") return s.from && s.to ? rangeLabel(s.from, s.to) : "Any date";
   if (name === "Category") return selectedCategories(s).map(shortCategory).join(", ") || "Any category";
   if (name === "Card") return s.card ? `••${s.card}` : "Any card";
@@ -172,7 +158,6 @@ function summaryValue(s: SearchState, name: Filter, trips: Props["trips"]) {
   );
 }
 function without(_s: SearchState, name: Filter): Partial<SearchState> {
-  if (name === "Sort") return { sort: undefined };
   if (name === "Date") return { from: undefined, to: undefined, month: undefined };
   if (name === "Category") return { category: undefined, categories: undefined };
   if (name === "Card") return { card: undefined };
@@ -211,7 +196,7 @@ export function ActivityFilters({
   };
   const count = countFor(search, Boolean(onReview));
   const cats = selectedCategories(search);
-  const status = [...new Set([...(search.status ?? []), ...(search.review ? ["review" as const] : [])])];
+  const status = statusesOf(search);
   const customLabel = search.from && search.to ? rangeLabel(search.from, search.to) : undefined;
   const quick = (name: Filter) => {
     setSection(name);
@@ -270,7 +255,6 @@ export function ActivityFilters({
           className="flex min-h-11 items-center gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <FilterPill
-            label="Filter"
             active={count > 0}
             value={`Filter${count ? ` · ${count}` : ""}`}
             icon={<FilterIcon size={14} aria-hidden="true" />}
@@ -279,7 +263,6 @@ export function ActivityFilters({
           {month}
           {onReview && (
             <FilterPill
-              label="Sort"
               active={Boolean(search.sort && search.sort !== "newest")}
               value="Sort"
               onClick={() => (desktop ? quick("Sort") : setSortOpen(true))}
@@ -289,11 +272,9 @@ export function ActivityFilters({
           {applied.map((item, i) => (
             <AppliedChip filled key={`${item.name}-${item.key ?? i}`} label={item.value} remove={() => remove(item.name, item.key)} />
           ))}
-          {!cats.length && <FilterPill label="Category" value="Category" onClick={() => quick("Category")} />}
-          {!search.card && <FilterPill label="Card" value="Card" onClick={() => quick("Card")} />}
-          {!search.type && (
-            <FilterPill label="Type" value="Type" icon={<ChevronDown size={14} aria-hidden="true" />} onClick={() => quick("Type")} />
-          )}
+          {!cats.length && <FilterPill value="Category" onClick={() => quick("Category")} />}
+          {!search.card && <FilterPill value="Card" onClick={() => quick("Card")} />}
+          {!search.type && <FilterPill value="Type" icon={<ChevronDown size={14} aria-hidden="true" />} onClick={() => quick("Type")} />}
           {onReview && (
             <button type="button" aria-pressed={status.includes("review")} onClick={onReview} className={`${chipBase} min-h-11 p-1.5`}>
               <span
@@ -378,7 +359,6 @@ export function FilterToolbar({
   onShowRail?: () => void;
   railHidden?: boolean;
 }) {
-  const options = sortOptions;
   const chips = appliedChips(search, trips);
   const removeChip = (name: Filter, key?: string) => onApply(removeAppliedChip(search, name, key));
   return (
@@ -410,7 +390,7 @@ export function FilterToolbar({
           onChange={(e) => onApply({ sort: e.target.value as NonNullable<SearchState["sort"]> })}
           className="min-h-9 rounded-full border border-field bg-card px-2 text-ink"
         >
-          {options.map(([key, label]) => (
+          {sortOptions.map(([key, label]) => (
             <option key={key} value={key}>
               {label}
             </option>
@@ -683,7 +663,7 @@ function RailSection({
   const value = summaryValue(search, name, trips);
   const selected = activeCount(search, name) > 0;
   const cats = selectedCategories(search);
-  const statuses = [...new Set([...(search.status ?? []), ...(search.review ? ["review" as const] : [])])];
+  const statuses = statusesOf(search);
   const toggleCategory = (cat: Category) => {
     const v = `${cat.type}:${cat.name}`;
     const next = cats.includes(v) ? cats.filter((x) => x !== v) : [...cats, v];
@@ -763,16 +743,6 @@ function RailSection({
             statusOptions.map((item) => (
               <OptionRow key={item.id} label={item.label} checked={statuses.includes(item.id)} onClick={() => toggleStatus(item.id)} />
             ))}
-          {name === "Sort" &&
-            sortOptions.map(([key, label]) => (
-              <OptionRow
-                key={key}
-                label={label}
-                checked={(search.sort ?? "newest") === key}
-                mode="radio"
-                onClick={() => onApply({ sort: key })}
-              />
-            ))}
         </div>
       )}
     </section>
@@ -810,7 +780,7 @@ function FilterScreen({
   const [maxText, setMaxText] = useState(initial.max?.toString() ?? "");
   const [count, setCount] = useState<number | "failed" | undefined>(getCount ? undefined : resultCount);
   const cats = selectedCategories(draft);
-  const statuses = [...new Set([...(draft.status ?? []), ...(draft.review ? ["review" as const] : [])])];
+  const statuses = statusesOf(draft);
   const badAmount = minText !== "" && maxText !== "" && Number(minText) > Number(maxText);
   useEffect(() => {
     if (!getCount) return;
