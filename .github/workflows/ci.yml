@@ -43,7 +43,7 @@ jobs:
       # The runner's own builder (docker driver, containerd image store) writes the image straight to the image store.
       # A docker-container builder needs --load, which packs and copies the whole image again.
       # Gives the build the token and URL of the GitHub Actions cache.
-      - uses: crazy-max/ghaction-github-runtime@v3
+      - uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3.1.0
       # Layer cache: an unchanged step (apt, mise, npm ci, pip) comes from the cache; a changed input runs the step again.
       # A manual run (workflow_dispatch) reads no cache, so it is always a full cold build.
       - run: docker buildx build -t kharcha-ci --build-arg BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v$RAILPACK_VERSION -f railpack-plan.json $CACHE_FROM --cache-to type=gha,scope=image,mode=max,ignore-error=true .
