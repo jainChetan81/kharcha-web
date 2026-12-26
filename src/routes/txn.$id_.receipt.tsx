@@ -359,6 +359,8 @@ function Receipt() {
       setJobRun((run) => run + 1);
     } catch (e) {
       setError(errorText(e, "Couldn't start receipt reading."));
+      // The job row can exist when only the reply is lost. Poll again: it stops at once if no job exists.
+      setJobRun((run) => run + 1);
     } finally {
       setBusy(false);
     }
