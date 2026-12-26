@@ -2,7 +2,7 @@ import { and, count, desc, eq, gte, inArray, isNull, like, lt, lte, or, sql, sum
 import { istToday, monthBounds } from "../../lib/dates.ts";
 import type { z } from "zod";
 import type { Db } from "./client.ts";
-import type { TXN_TYPES } from "./enums.ts";
+import { TXN_TYPES } from "./enums.ts";
 import type { addSchema, budgetSchema, editSchema, flagSchema, ListQuery, MiniRow, ruleSchema } from "./validators.ts";
 
 import {
@@ -24,7 +24,7 @@ export const categoryOrOther = (...categories: SQLWrapper[]) => sql`COALESCE(${s
 export function splitCategoryKey(value: string): { type?: (typeof TXN_TYPES)[number]; category: string } {
   const split = value.lastIndexOf(":");
   const type =
-    split > 0 && ["expense", "income", "investment"].includes(value.slice(0, split))
+    split > 0 && (TXN_TYPES as readonly string[]).includes(value.slice(0, split))
       ? (value.slice(0, split) as (typeof TXN_TYPES)[number])
       : undefined;
   return { type, category: split > 0 ? value.slice(split + 1) : value };
@@ -166,7 +166,7 @@ export async function addTxn(db: Db, a: z.infer<typeof addSchema>): Promise<numb
       editedAt: sql`(datetime('now'))`,
     })
     .returning({ id: transactions.id });
-  return row?.id ?? 0;
+  return row.id;
 }
 
 export async function removeTxn(db: Db, id: number): Promise<void> {
@@ -214,8 +214,8 @@ export const splitShareOf = (txn: string, split: string) => `MAX(0, ${split}.amo
 /**
  * Spend per category for a period. Rows with splits count per split (§7: budgets use splits).
  * from/to are "YYYY-MM-DD", half-open.
+ * `gross`: spend before claims (used to size the reimbursable hatch on budgets).
  */
-/** `gross`: spend before claims (used to size the reimbursable hatch on budgets). */
 export async function spendByCategory(
   db: Db,
   from: string,
@@ -236,7 +236,7 @@ export async function spendByCategory(
       FROM transactions t JOIN transaction_splits s ON s.transaction_id = t.id
       WHERE ${filter}
     ) GROUP BY category ORDER BY total DESC`);
-  return rows.map((r) => (Array.isArray(r) ? { category: String(r[0]), total: Number(r[1]), n: Number(r[2]) } : r));
+  return rows;
 }
 
 export async function monthSummary(db: Db, month: string) {
@@ -278,9 +278,7 @@ export function listWhere(q: ListQuery & { meaningMerchants?: string[] }) {
       const noSplits = sql`NOT EXISTS (SELECT 1 FROM transaction_splits fs WHERE fs.transaction_id = ${transactions.id})`;
       // Null category reads as Other everywhere, so the Other filter includes uncategorised rows.
       const categoryMatch = sql`${categoryOrOther(transactions.category)} = ${category}`;
-      const rowMatch = type
-        ? and(eq(transactions.type, type as (typeof TXN_TYPES)[number]), categoryMatch, noSplits)
-        : and(categoryMatch, noSplits);
+      const rowMatch = type ? and(eq(transactions.type, type), categoryMatch, noSplits) : and(categoryMatch, noSplits);
       return or(rowMatch, splitMatch);
     });
     const match = or(...matches);
@@ -343,7 +341,7 @@ export function listTxns(db: Db, q: ListQuery & { limit: number; withRaw?: boole
       excluded: transactions.excluded,
       duplicateOf: transactions.duplicateOf,
       reimbursable: sql<number>`CASE WHEN ${transactions.type}='expense' THEN ${claimedOf("transactions")} ELSE 0 END`.mapWith(Number),
-      yours: sql<number>`${shareSql("transactions")}`.mapWith(Number),
+      yours: shareSql("transactions"),
     })
     .from(transactions)
     .where(and(...where))
@@ -392,7 +390,7 @@ export function filteredAmount(q: Pick<ListQuery, "category" | "categories">) {
 }
 
 export async function summarizeTxns(db: Db, q: ListQuery & { meaningMerchants?: string[] }) {
-  const where = and(...listWhere(q)) ?? sql`1 = 1`;
+  const where = and(...listWhere(q));
   const { counted, splitFilter } = filteredAmount(q);
   const [row] = await db.all<{
     n: number;

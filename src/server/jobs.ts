@@ -13,9 +13,5 @@ export async function afterWrite(txnIds: number[], db?: Db): Promise<void> {
     }
   }
   // A slow 9Router must not hold up ingest or edits.
-  try {
-    void fillMissing(db ?? getDb()).catch((error) => console.error("embed merchants failed", error));
-  } catch (error) {
-    console.error("embed merchants failed", error);
-  }
+  void fillMissing(db ?? getDb()).catch((error) => console.error("embed merchants failed", error));
 }
