@@ -12,7 +12,9 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart(),
     react(),
-    nitro(),
+    // Hashed assets ship with .br and .gz copies made at build time. The tailnet path has no proxy
+    // that compresses, and brotli beats the gzip Traefik adds on the public host.
+    nitro({ compressPublicAssets: { gzip: true, brotli: true } }),
     process.env.ANALYZE ? visualizer({ filename: ".output/stats.html", gzipSize: true }) : null,
   ],
 });
