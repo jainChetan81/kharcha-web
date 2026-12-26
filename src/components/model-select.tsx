@@ -4,8 +4,6 @@ import { Sheet } from "./sheet";
 import { cn } from "../lib/cn";
 import { presets } from "../lib/ai-models";
 
-export { presets };
-
 export function ModelSelect({
   id,
   label,

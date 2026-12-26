@@ -20,7 +20,8 @@ import {
   updateRule,
 } from "../server/daily/settings";
 import type { Category } from "../server/db/schema";
-import { ModelSelect, presets } from "../components/model-select";
+import { ModelSelect } from "../components/model-select";
+import { presets } from "../lib/ai-models";
 import { SwatchPicker } from "../components/swatch-picker";
 import { SyncSection } from "../components/sync-section";
 import { errorText } from "../lib/error-text";
@@ -101,15 +102,8 @@ function Settings() {
     const reordered = [...group];
     const a = reordered[index];
     const b = reordered[target];
-    if (!a || !b) return;
     [reordered[index], reordered[target]] = [b, a];
-    if (!online) return;
-    try {
-      await reorderCategories({ data: { items: reordered.map((x, sortOrder) => ({ name: x.name, type: x.type, sortOrder })) } });
-      refresh();
-    } catch {
-      saveFailed(() => moveCategory(item, direction));
-    }
+    await reorderGroup(item.type, reordered);
   };
   const updateCategory = async (item: Category, patch: Partial<Pick<Category, "name" | "colorToken">>) => {
     const nextName = patch.name ?? item.name;
