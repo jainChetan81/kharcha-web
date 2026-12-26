@@ -86,6 +86,11 @@ assert.ok(unusual.length >= 1);
 const savedAi = process.env.KHARCHA_AI;
 const savedKey = process.env.AI_API_KEY;
 const savedFetch = globalThis.fetch;
+// Restores one env var; undefined means it was unset before the block.
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
 try {
   mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-19T01:30:00Z") });
   const digestDb = openDb(":memory:");
@@ -123,10 +128,8 @@ try {
 } finally {
   mock.timers.reset();
   globalThis.fetch = savedFetch;
-  if (savedAi === undefined) delete process.env.KHARCHA_AI;
-  else process.env.KHARCHA_AI = savedAi;
-  if (savedKey === undefined) delete process.env.AI_API_KEY;
-  else process.env.AI_API_KEY = savedKey;
+  restoreEnv("KHARCHA_AI", savedAi);
+  restoreEnv("AI_API_KEY", savedKey);
   delete process.env.AI_BASE_URL; // synthetic, set only for this block
 }
 
@@ -270,10 +273,8 @@ try {
   assert.equal(none.job?.error, "unreadable");
 } finally {
   globalThis.fetch = savedFetch;
-  if (savedAi === undefined) delete process.env.KHARCHA_AI;
-  else process.env.KHARCHA_AI = savedAi;
-  if (savedKey === undefined) delete process.env.AI_API_KEY;
-  else process.env.AI_API_KEY = savedKey;
+  restoreEnv("KHARCHA_AI", savedAi);
+  restoreEnv("AI_API_KEY", savedKey);
   delete process.env.AI_BASE_URL; // synthetic, set only for this block
 }
 
@@ -353,7 +354,6 @@ try {
     replies[1] = JSON.stringify({ answer: "Total ₹1,500.", followUps: [] });
     const all = await askLedger(sdb, "How much?");
     assert.equal(all.ok && all.rows[0]?.value, 1500, "no scope: planner's period applies");
-    const { transactionSplits: splits } = await import("../src/server/db/schema.ts");
     const [split] = await sdb
       .insert(transactions)
       .values({
@@ -366,7 +366,7 @@ try {
         accountLast4: "4242",
       })
       .returning({ id: transactions.id });
-    await sdb.insert(splits).values([
+    await sdb.insert(transactionSplits).values([
       { transactionId: split.id, category: "Food", amount: 50 },
       { transactionId: split.id, category: "Travel", amount: 50 },
     ]);
@@ -384,10 +384,8 @@ try {
   } finally {
     mock.timers.reset();
     globalThis.fetch = savedFetch;
-    if (savedAi === undefined) delete process.env.KHARCHA_AI;
-    else process.env.KHARCHA_AI = savedAi;
-    if (savedKey === undefined) delete process.env.AI_API_KEY;
-    else process.env.AI_API_KEY = savedKey;
+    restoreEnv("KHARCHA_AI", savedAi);
+    restoreEnv("AI_API_KEY", savedKey);
     delete process.env.AI_BASE_URL; // synthetic, set only for this block
   }
 }
@@ -410,10 +408,6 @@ try {
   assert.deepEqual(pickMerchants([{ merchant: "A", score: 0.29 }]), [], "below floor: nothing");
   const saved = { ai: process.env.KHARCHA_AI, base: process.env.AI_BASE_URL, key: process.env.AI_API_KEY };
   const savedFetch = globalThis.fetch;
-  const restore = (k: "KHARCHA_AI" | "AI_BASE_URL" | "AI_API_KEY", v: string | undefined) => {
-    if (v === undefined) delete process.env[k];
-    else process.env[k] = v;
-  };
   try {
     // Synthetic URL and key, fetch mocked: nothing leaves the box. Off switch is the only blocker.
     process.env.AI_BASE_URL = "http://ai.test/v1";
@@ -462,9 +456,9 @@ try {
     assert.deepEqual(await fillMissing(edb), { embedded: 0, missing: 1 });
   } finally {
     globalThis.fetch = savedFetch;
-    restore("KHARCHA_AI", saved.ai);
-    restore("AI_BASE_URL", saved.base);
-    restore("AI_API_KEY", saved.key);
+    restoreEnv("KHARCHA_AI", saved.ai);
+    restoreEnv("AI_BASE_URL", saved.base);
+    restoreEnv("AI_API_KEY", saved.key);
   }
 }
 
