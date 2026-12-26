@@ -30,6 +30,36 @@ const noStore = createMiddleware().server(async ({ next, handlerType }) => {
   return result;
 });
 
+// Pages and server-function replies are text that shrinks about 10x (Activity: 248 KB to 17 KB).
+// Traefik compresses on the public host; the tailnet path has no proxy that does, so compress here.
+// A reply that already has an encoding is left alone, so the public host never compresses twice.
+// Stream types (text/event-stream, x-ndjson) are left out: CompressionStream holds small chunks back.
+const COMPRESSIBLE = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|manifest\+json)|image\/svg\+xml)/;
+// "gzip" in Accept-Encoding, but not "gzip;q=0", which refuses it.
+const ACCEPTS_GZIP = /(?:^|,)\s*gzip\s*(?!;\s*q=0(?:\.0*)?\s*(?:,|$))(?:;|,|$)/i;
+const gzip = createMiddleware().server(async ({ request, next }) => {
+  const result = await next();
+  const { response } = result;
+  if (
+    !response.body ||
+    request.method === "HEAD" ||
+    response.headers.has("Content-Encoding") ||
+    response.headers.has("Content-Range") ||
+    !COMPRESSIBLE.test(response.headers.get("Content-Type") ?? "") ||
+    !ACCEPTS_GZIP.test(request.headers.get("Accept-Encoding") ?? "")
+  )
+    return result;
+  const headers = new Headers(response.headers);
+  headers.set("Content-Encoding", "gzip");
+  headers.append("Vary", "Accept-Encoding");
+  headers.delete("Content-Length");
+  return new Response(response.body.pipeThrough(new CompressionStream("gzip")), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+});
+
 export const SIGN_IN_AGAIN = "Sign in again.";
 
 // Browser side: an expired session makes every server function 401. Retrying cannot fix
@@ -46,4 +76,4 @@ const expired = createMiddleware({ type: "function" }).client(async ({ next }) =
   }
 });
 
-export const startInstance = createStart(() => ({ requestMiddleware: [csrf, auth, noStore], functionMiddleware: [expired] }));
+export const startInstance = createStart(() => ({ requestMiddleware: [gzip, csrf, auth, noStore], functionMiddleware: [expired] }));
