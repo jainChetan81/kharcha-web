@@ -1,9 +1,13 @@
 name: CI
 on:
+  # A change to only Markdown or docs/ starts no run: no check reads those files
+  # (biome, tsc and knip read src, scripts and the config files).
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
+    paths-ignore: ["**/*.md", "docs/**"]
   push:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +29,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run quality
-      - run: npm run build
+      # quality already ran the type check; `npm run build` would run it again.
+      - run: npm run build:bundle
       - run: npm run check:budget
   # Same build Coolify runs (Railpack + BuildKit), so a broken railpack.json fails here, not in a deploy.
   image:
