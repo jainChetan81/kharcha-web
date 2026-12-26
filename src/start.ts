@@ -33,7 +33,10 @@ const noStore = createMiddleware().server(async ({ next, handlerType }) => {
 // Pages and server-function replies are text that shrinks about 10x (Activity: 248 KB to 17 KB).
 // Traefik compresses on the public host; the tailnet path has no proxy that does, so compress here.
 // A reply that already has an encoding is left alone, so the public host never compresses twice.
-const COMPRESSIBLE = /^(?:text\/|application\/(?:json|x-ndjson|javascript|manifest\+json)|image\/svg\+xml)/;
+// Stream types (text/event-stream, x-ndjson) are left out: CompressionStream holds small chunks back.
+const COMPRESSIBLE = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|manifest\+json)|image\/svg\+xml)/;
+// "gzip" in Accept-Encoding, but not "gzip;q=0", which refuses it.
+const ACCEPTS_GZIP = /(?:^|,)\s*gzip\s*(?!;\s*q=0(?:\.0*)?\s*(?:,|$))(?:;|,|$)/i;
 const gzip = createMiddleware().server(async ({ request, next }) => {
   const result = await next();
   const { response } = result;
@@ -43,7 +46,7 @@ const gzip = createMiddleware().server(async ({ request, next }) => {
     response.headers.has("Content-Encoding") ||
     response.headers.has("Content-Range") ||
     !COMPRESSIBLE.test(response.headers.get("Content-Type") ?? "") ||
-    !/\bgzip\b/.test(request.headers.get("Accept-Encoding") ?? "")
+    !ACCEPTS_GZIP.test(request.headers.get("Accept-Encoding") ?? "")
   )
     return result;
   const headers = new Headers(response.headers);
