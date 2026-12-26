@@ -462,6 +462,23 @@ try {
     } finally {
       Date.now = realNow;
     }
+    // Fast mode: a word with no stored vector answers at once as pending; the full call then gets the matches.
+    const { withMeaning } = await import("../src/server/ai/embed.ts");
+    const promptFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return promptFetch(input, init);
+    };
+    const pending = await withMeaning(edb, { search: "chemist" }, true);
+    assert.equal(pending.meaningPending, true, "fast: does not wait for the embeddings call");
+    assert.equal(pending.meaningMerchants, undefined, "fast and pending: text search only");
+    assert.deepEqual((await withMeaning(edb, { search: "chemist" })).meaningMerchants, ["Apollo Pharmacy"], "full call: waits and matches");
+    assert.deepEqual(
+      (await withMeaning(edb, { search: "chemist" }, true)).meaningMerchants,
+      ["Apollo Pharmacy"],
+      "fast: a stored result is used",
+    );
+    globalThis.fetch = promptFetch;
     assert.deepEqual(await fillMissing(edb), { embedded: 0, missing: 0 }, "second run: nothing to embed");
 
     await edb

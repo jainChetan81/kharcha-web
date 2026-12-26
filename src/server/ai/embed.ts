@@ -84,10 +84,27 @@ export function pickMerchants(scored: { merchant: string; score: number }[], flo
 
 const recent = new Map<string, { at: number; result: Promise<string[]> }>();
 
-export async function withMeaning<T extends { search?: string }>(db: Db, q: T): Promise<T & { meaningMerchants?: string[] }> {
-  if (!q.search) return q as T & { meaningMerchants?: string[] };
-  const meaningMerchants = await merchantsByMeaning(db, q.search);
-  return { ...q, meaningMerchants };
+// Fast mode waits this long at most: enough for a stored query vector, never enough for the network.
+const FAST_WAIT_MS = 50;
+
+/**
+ * Adds the merchants that match the search by meaning. `fast` (Activity's first load of a word) does not wait
+ * for the embeddings call: it answers `meaningPending` and the lookup goes on, so a second call can pick it up.
+ */
+export async function withMeaning<T extends { search?: string }>(
+  db: Db,
+  q: T,
+  fast = false,
+): Promise<T & { meaningMerchants?: string[]; meaningPending?: boolean }> {
+  if (!q.search) return q as T & { meaningMerchants?: string[]; meaningPending?: boolean };
+  const lookup = merchantsByMeaning(db, q.search);
+  if (!fast) return { ...q, meaningMerchants: await lookup };
+  // The timer is not cleared: 50 ms with nothing to do when it fires.
+  const late = new Promise<undefined>((resolve) => {
+    setTimeout(resolve, FAST_WAIT_MS);
+  });
+  const meaningMerchants = await Promise.race([lookup, late]);
+  return meaningMerchants ? { ...q, meaningMerchants } : { ...q, meaningPending: true };
 }
 
 export function merchantsByMeaning(db: Db, search: string): Promise<string[]> {

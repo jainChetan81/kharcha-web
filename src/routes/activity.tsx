@@ -15,7 +15,7 @@ import { Button, CategoryDot, Empty } from "../components/ui";
 import { card, money, rangeLabel, thisMonth, time, transactionSourceLabels, weekdayDate } from "../lib/format";
 import { ordered, pickScope, scopeShape, shortCategory } from "../lib/filters";
 import { getActivityMeta } from "../server/daily/fns";
-import { deleteTransaction, getTransactions, getTransactionSummary, restoreTransaction } from "../server/fns";
+import { deleteTransaction, getActivity, getTransactionSummary, restoreTransaction } from "../server/fns";
 
 const activitySearch = ordered(
   scopeShape.extend({
@@ -26,26 +26,26 @@ const activitySearch = ordered(
 );
 
 type ActivitySearch = z.infer<typeof activitySearch>;
-type Row = Awaited<ReturnType<typeof getTransactions>>[number] & { originalTotal?: number };
+type Row = Awaited<ReturnType<typeof getActivity>>["rows"][number] & { originalTotal?: number };
+
+// The search word whose meaning matches the page asked the server to wait for. Set only in the browser.
+let waitForMeaning: string | undefined;
 
 export const Route = createFileRoute("/activity")({
   validateSearch: activitySearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const month = deps.from || deps.to ? undefined : (deps.month ?? (deps.ids?.length || deps.merchant ? undefined : thisMonth()));
-    const query = { ...deps, month, withRaw: true };
-    const [rows, summary, meta] = await Promise.all([
-      getTransactions({ data: query }),
-      getTransactionSummary({ data: query }),
-      getActivityMeta(),
-    ]);
-    return { rows, summary, meta };
+    // A new search word answers from text at once; the meaning lookup (an embeddings call, about 1 s) follows.
+    const fast = Boolean(deps.search) && deps.search !== waitForMeaning;
+    const [list, meta] = await Promise.all([getActivity({ data: { ...deps, month, withRaw: true, fast } }), getActivityMeta()]);
+    return { ...list, meta };
   },
   component: Activity,
 });
 
 function Activity() {
-  const { rows, summary, meta } = Route.useLoaderData();
+  const { rows, summary, meta, meaningPending } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
   const online = useOnline();
@@ -85,6 +85,13 @@ function Activity() {
     if ((search.search ?? "") !== query.trim()) setQuery(search.search ?? "");
     if (search.search) setSearchOpen(true);
   }
+  // Text matches are on screen; load again and wait for the meaning matches. One time per word: the
+  // second load is not `fast`, so it never comes back pending.
+  useEffect(() => {
+    if (!meaningPending || !search.search) return;
+    waitForMeaning = search.search;
+    void router.invalidate();
+  }, [meaningPending, search.search, router]);
   useEffect(() => {
     if (!searchOpen) return;
     const timer = window.setTimeout(() => searchRef.current?.focus(), 30);
@@ -336,6 +343,9 @@ function Activity() {
                         </section>
                       ))}
                 </div>
+              ) : meaningPending ? (
+                // No text match; the meaning matches are still loading. "Nothing matches" would be wrong here.
+                <Empty text="Looking for similar merchants…" />
               ) : (
                 <Empty
                   text={search.tripId ? "No transactions match this trip with the current filters." : "Nothing matches these filters."}
