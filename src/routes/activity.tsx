@@ -328,6 +328,21 @@ function Activity() {
             <div className="mt-3">
               <SummaryStrip summary={summary} colors={colors} scope={pickScope(search)} />
             </div>
+            {/* Text matches are on screen, but the rows and totals are not final until the meaning matches join them. */}
+            {meaningPending && rows.length > 0 && (
+              <p role="status" className="m-0 mt-2 text-caption text-ink-2">
+                {meaningFailed === loaded ? (
+                  <>
+                    Couldn’t search similar merchants. These are the text matches only.{" "}
+                    <button type="button" className="underline" onClick={() => void router.invalidate()}>
+                      Retry
+                    </button>
+                  </>
+                ) : (
+                  "Looking for similar merchants…"
+                )}
+              </p>
+            )}
 
             {!online && (
               <p role="status" className="mt-3 mb-0 text-meta text-ink-2">
