@@ -26,7 +26,7 @@ const activitySearch = ordered(
 );
 
 type ActivitySearch = z.infer<typeof activitySearch>;
-type Row = Awaited<ReturnType<typeof getTransactions>>[number];
+type Row = Awaited<ReturnType<typeof getTransactions>>[number] & { originalTotal?: number };
 
 export const Route = createFileRoute("/activity")({
   validateSearch: activitySearch,
@@ -126,7 +126,6 @@ function Activity() {
   const getCount = async (draft: Record<string, unknown>) => {
     const { review, ids, sort, ...rest } = draft as ActivitySearch;
     void ids;
-    void sort;
     const status = review && !rest.status?.includes("review") ? [...(rest.status ?? []), "review" as const] : rest.status;
     const data = { ...rest, status, month: rest.from || rest.to ? undefined : (rest.month ?? month) };
     return (await getTransactionSummary({ data })).count;
@@ -186,6 +185,22 @@ function Activity() {
     </div>
   );
 
+  const renderRow = (row: Row) => (
+    <ActivityRow
+      key={row.id}
+      row={row}
+      color={meta.categories.find((item) => item.name === row.category && item.type === row.type)?.colorToken ?? "cat-other"}
+      splitOnly={splitOnly}
+      active={row.id === active?.id}
+      swiped={row.id === swipedId}
+      canDelete={online}
+      onSelect={() => setActiveId(row.id)}
+      onSwipe={() => setSwipedId(row.id)}
+      onReset={() => setSwipedId(null)}
+      onDelete={() => remove(row)}
+    />
+  );
+
   return (
     <DeskPage>
       <div className="px-5 pt-5 pb-5 desk:px-0 desk:pt-7">
@@ -229,16 +244,13 @@ function Activity() {
               getCount={getCount}
               onApply={change}
               onClear={clearFilters}
-              onReview={() =>
+              onReview={() => {
+                const others = search.status?.filter((s) => s !== "review");
                 change({
                   review: search.review || search.status?.includes("review") ? undefined : true,
-                  status: search.status?.includes("review")
-                    ? search.status.filter((s) => s !== "review").length
-                      ? search.status.filter((s) => s !== "review")
-                      : undefined
-                    : search.status,
-                })
-              }
+                  status: search.status?.includes("review") ? (others?.length ? others : undefined) : search.status,
+                });
+              }}
               dateOpen={dateOpen}
               onDateClose={() => setDateOpen(false)}
               hiddenRail={hiddenRail}
@@ -316,44 +328,11 @@ function Activity() {
               {rows.length ? (
                 <div className="space-y-0">
                   {search.sort === "amount-asc" || search.sort === "amount-desc"
-                    ? viewRows.map((row) => (
-                        <ActivityRow
-                          key={row.id}
-                          row={row}
-                          color={
-                            meta.categories.find((item) => item.name === row.category && item.type === row.type)?.colorToken ?? "cat-other"
-                          }
-                          splitOnly={splitOnly}
-                          active={row.id === active?.id}
-                          swiped={row.id === swipedId}
-                          canDelete={online}
-                          onSelect={() => setActiveId(row.id)}
-                          onSwipe={() => setSwipedId(row.id)}
-                          onReset={() => setSwipedId(null)}
-                          onDelete={() => remove(row)}
-                        />
-                      ))
+                    ? viewRows.map(renderRow)
                     : groups.map((group) => (
                         <section key={group.date}>
                           <DayHeader date={group.date} total={group.total} />
-                          {group.rows.map((row) => (
-                            <ActivityRow
-                              key={row.id}
-                              row={row}
-                              color={
-                                meta.categories.find((item) => item.name === row.category && item.type === row.type)?.colorToken ??
-                                "cat-other"
-                              }
-                              splitOnly={splitOnly}
-                              active={row.id === active?.id}
-                              swiped={row.id === swipedId}
-                              canDelete={online}
-                              onSelect={() => setActiveId(row.id)}
-                              onSwipe={() => setSwipedId(row.id)}
-                              onReset={() => setSwipedId(null)}
-                              onDelete={() => remove(row)}
-                            />
-                          ))}
+                          {group.rows.map(renderRow)}
                         </section>
                       ))}
                 </div>
@@ -542,11 +521,7 @@ function ActivityRow({
               <span className="truncate">{row.merchant}</span>
             </span>
             {row.splits.length ? (
-              <SplitMeta
-                splits={row.splits}
-                only={splitOnly}
-                ofTotal={splitOnly ? (row as typeof row & { originalTotal?: number }).originalTotal : undefined}
-              />
+              <SplitMeta splits={row.splits} only={splitOnly} ofTotal={splitOnly ? row.originalTotal : undefined} />
             ) : (
               <RowMeta t={row} color={color} />
             )}

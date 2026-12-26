@@ -7,7 +7,7 @@ import { money, monthLabel, shortDate, thisMonth } from "../lib/format";
 import { listOwed, type OwedRow } from "../server/daily/reimburse";
 
 const searchSchema = z.object({
-  view: z.enum(["pending", "done"]).default("pending").optional(),
+  view: z.enum(["pending", "done"]).optional(),
 });
 
 export const Route = createFileRoute("/plan/owed")({
@@ -107,7 +107,7 @@ function OwedScreen() {
             { value: "done", label: "Done" },
           ]}
           value={view}
-          onChange={(v) => setView(v as "pending" | "done")}
+          onChange={setView}
         />
       </div>
 
@@ -140,46 +140,47 @@ function OwedScreen() {
             </div>
 
             <div className="divide-y divide-hairline">
-              {data.rows.map((r) => (
-                <Link
-                  key={r.id}
-                  to="/txn/$id"
-                  params={{ id: String(r.transactionId) }}
-                  className="flex flex-col gap-1 py-3 text-ink hover:bg-sunken desk:grid desk:grid-cols-[76px_minmax(0,1.4fr)_90px_96px_96px_96px_120px] desk:items-center desk:gap-3.5 desk:py-2.5"
-                >
-                  <div className="flex min-w-0 items-baseline justify-between gap-2 desk:hidden">
-                    <span className="min-w-0 truncate text-body font-medium">{r.merchant}</span>
-                    <strong className="shrink-0 text-body font-semibold">
-                      {r.status === "extra" ? `+${money(r.linkedTotal - r.claimAmount)}` : money(r.dueAmount)}
-                    </strong>
-                  </div>
+              {data.rows.map((r) => {
+                const dueText = r.status === "extra" ? `+${money(r.linkedTotal - r.claimAmount)}` : money(r.dueAmount);
+                const tone = tagTone(r.status, r.isOverdue);
+                const label = tagLabel(r.status, r.isOverdue, r.daysOld);
+                return (
+                  <Link
+                    key={r.id}
+                    to="/txn/$id"
+                    params={{ id: String(r.transactionId) }}
+                    className="flex flex-col gap-1 py-3 text-ink hover:bg-sunken desk:grid desk:grid-cols-[76px_minmax(0,1.4fr)_90px_96px_96px_96px_120px] desk:items-center desk:gap-3.5 desk:py-2.5"
+                  >
+                    <div className="flex min-w-0 items-baseline justify-between gap-2 desk:hidden">
+                      <span className="min-w-0 truncate text-body font-medium">{r.merchant}</span>
+                      <strong className="shrink-0 text-body font-semibold">{dueText}</strong>
+                    </div>
 
-                  <div className="flex min-w-0 items-center justify-between gap-2 text-meta text-ink-2 desk:hidden">
-                    <span className="min-w-0 truncate">
-                      {shortDate(r.spendDate)} · {r.counterparty}
-                      {r.note ? ` · ${r.note}` : ""}
+                    <div className="flex min-w-0 items-center justify-between gap-2 text-meta text-ink-2 desk:hidden">
+                      <span className="min-w-0 truncate">
+                        {shortDate(r.spendDate)} · {r.counterparty}
+                        {r.note ? ` · ${r.note}` : ""}
+                      </span>
+                      <StatusTag tone={tone} className="shrink-0">
+                        {label}
+                      </StatusTag>
+                    </div>
+
+                    <span className="hidden text-control text-ink-2 desk:block">{shortDate(r.spendDate)}</span>
+                    <span className="hidden truncate text-control font-medium desk:block">
+                      {r.merchant}
+                      {r.note && <span className="ml-1 text-caption text-ink-2">({r.note})</span>}
                     </span>
-                    <StatusTag tone={tagTone(r.status, r.isOverdue)} className="shrink-0">
-                      {tagLabel(r.status, r.isOverdue, r.daysOld)}
-                    </StatusTag>
-                  </div>
-
-                  <span className="hidden text-control text-ink-2 desk:block">{shortDate(r.spendDate)}</span>
-                  <span className="hidden truncate text-control font-medium desk:block">
-                    {r.merchant}
-                    {r.note && <span className="ml-1 text-caption text-ink-2">({r.note})</span>}
-                  </span>
-                  <span className="hidden truncate text-control desk:block">{r.counterparty}</span>
-                  <span className="hidden text-right text-control desk:block">{money(r.spendAmount)}</span>
-                  <span className="hidden text-right text-control text-ink-2 desk:block">{money(r.yoursAmount)}</span>
-                  <span className="hidden text-right text-control font-semibold desk:block">
-                    {r.status === "extra" ? `+${money(r.linkedTotal - r.claimAmount)}` : money(r.dueAmount)}
-                  </span>
-                  <span className="hidden desk:block">
-                    <StatusTag tone={tagTone(r.status, r.isOverdue)}>{tagLabel(r.status, r.isOverdue, r.daysOld)}</StatusTag>
-                  </span>
-                </Link>
-              ))}
+                    <span className="hidden truncate text-control desk:block">{r.counterparty}</span>
+                    <span className="hidden text-right text-control desk:block">{money(r.spendAmount)}</span>
+                    <span className="hidden text-right text-control text-ink-2 desk:block">{money(r.yoursAmount)}</span>
+                    <span className="hidden text-right text-control font-semibold desk:block">{dueText}</span>
+                    <span className="hidden desk:block">
+                      <StatusTag tone={tone}>{label}</StatusTag>
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}
