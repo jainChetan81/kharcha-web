@@ -27,14 +27,20 @@ const run = (name: string) =>
       console.log(`${ok ? "PASS" : "FAIL"} ${name} (${seconds}s)${note}${output ? `\n${output}` : ""}\n`);
       resolve(ok);
     };
-    child.on("error", (error) => done(false, ` ${error.message}`));
-    child.on("close", (code) => done(code === 0));
+    // A failed spawn emits "error" and then "close". Report one time, from "close".
+    let spawnError = "";
+    child.on("error", (error) => {
+      spawnError = ` ${error.message}`;
+    });
+    child.on("close", (code) => done(code === 0, spawnError));
   });
 
 const results = await Promise.all(CHECKS.map(run));
 const failed = CHECKS.filter((_, index) => !results[index]);
 if (failed.length > 0) {
   console.error(`Quality failed: ${failed.join(", ")}`);
-  process.exit(1);
+  // exitCode, not exit(): the process ends after all output is written.
+  process.exitCode = 1;
+} else {
+  console.log(`Quality passed: ${CHECKS.length} checks.`);
 }
-console.log(`Quality passed: ${CHECKS.length} checks.`);
