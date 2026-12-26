@@ -4,7 +4,7 @@ import { getDb, type Db } from "../db/client.ts";
 import { shareSql, spendByCategory, spendable, spendableSql } from "../db/queries.ts";
 import { scrub } from "../../lib/privacy.ts";
 import { budgets, digests, holdings, holdingTxns, insights, recurringSeries, transactions } from "../db/schema.ts";
-import { callAi } from "../ai/client.ts";
+import { callAi, parseJson } from "../ai/client.ts";
 import { istToday } from "../../lib/dates.ts";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -146,13 +146,6 @@ export async function runDetectors(db: Db = getDb()): Promise<{ found: number }>
 }
 
 const lineSchema = z.array(z.object({ pre: z.string(), num: z.string(), post: z.string(), factKey: z.string() })).length(3);
-const parseJson = (value: string): unknown => {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-};
 export function validDigestLines(value: unknown, facts: Record<string, string>): value is z.infer<typeof lineSchema> {
   const parsed = lineSchema.safeParse(value);
   return parsed.success && parsed.data.every((line) => facts[line.factKey] === line.num && !/\d/.test(line.pre + line.post));

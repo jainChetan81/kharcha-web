@@ -83,29 +83,21 @@ const daySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((v) => realDate(v), "not a real date");
+const categoryName = (min = 0) =>
+  z
+    .string()
+    .trim()
+    .min(min)
+    .max(49)
+    .refine((v) => (v.includes(":") ? v.slice(v.lastIndexOf(":") + 1).length <= 40 : v.length <= 40));
 const listShape = z.object({
   month: monthSchema.optional(),
   from: daySchema.optional(),
   to: daySchema.optional(),
   search: z.string().trim().max(60).optional(),
   review: z.boolean().optional(),
-  category: z
-    .string()
-    .trim()
-    .max(49)
-    .refine((v) => (v.includes(":") ? v.slice(v.lastIndexOf(":") + 1).length <= 40 : v.length <= 40))
-    .optional(),
-  categories: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(49)
-        .refine((v) => (v.includes(":") ? v.slice(v.lastIndexOf(":") + 1).length <= 40 : v.length <= 40)),
-    )
-    .max(40)
-    .optional(),
+  category: categoryName().optional(),
+  categories: z.array(categoryName(1)).max(40).optional(),
   card: z
     .string()
     .regex(/^\d{4}$/)

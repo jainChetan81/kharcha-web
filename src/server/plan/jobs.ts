@@ -11,14 +11,7 @@ const addDays = (date: string, days: number) => {
   return d.toISOString().slice(0, 10);
 };
 export function nextDue(date: string, cadence: "monthly" | "quarterly" | "yearly" | "weekly", usualDay?: number | null) {
-  if (cadence === "weekly") return addDays(date, 7);
-  const current = new Date(`${ymd(date)}T00:00:00Z`);
-  const day = usualDay ?? current.getUTCDate();
-  const d = new Date(
-    Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + (cadence === "monthly" ? 1 : cadence === "quarterly" ? 3 : 12), 1),
-  );
-  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
-  return d.toISOString().slice(0, 10);
+  return cadenceDate(date, 1, { cadence, usualDay });
 }
 
 export async function tagTrips(txnIds: number[], db: Db = getDb()): Promise<void> {
@@ -48,7 +41,11 @@ export async function tagTrips(txnIds: number[], db: Db = getDb()): Promise<void
 
 const days = (a: string, b: string) => (Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 864e5;
 const GRACE = 5;
-function cadenceDate(anchor: string, periods: number, s: typeof recurringSeries.$inferSelect) {
+function cadenceDate(
+  anchor: string,
+  periods: number,
+  s: { cadence: "monthly" | "quarterly" | "yearly" | "weekly"; usualDay?: number | null },
+) {
   if (s.cadence === "weekly") return addDays(anchor, periods * 7);
   const source = new Date(`${ymd(anchor)}T00:00:00Z`);
   const month = source.getUTCMonth() + periods * (s.cadence === "monthly" ? 1 : s.cadence === "quarterly" ? 3 : 12);

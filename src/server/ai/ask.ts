@@ -5,7 +5,7 @@ import type { Scope } from "../db/validators.ts";
 import { z } from "zod";
 import { istToday } from "../../lib/dates.ts";
 import { askLog, budgets, categories, recurringSeries, transactions, trips } from "../db/schema.ts";
-import { callAi } from "./client.ts";
+import { callAi, parseJson } from "./client.ts";
 import { withMeaning, merchantsByMeaning } from "./embed.ts";
 import type { Db } from "../db/client.ts";
 
@@ -53,13 +53,6 @@ export type AskResult =
 // Any unknown part makes the total unknown: a partial sum would understate the call.
 const sumKnown = (values: (number | null)[]) =>
   values.length && values.every((value) => value !== null) ? (values as number[]).reduce((a, b) => a + b, 0) : null;
-const parseJson = (value: string): unknown => {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-};
 // Models emit null for unused fields; the strict schema wants them absent.
 const dropNulls = (value: unknown): unknown =>
   Array.isArray(value)
