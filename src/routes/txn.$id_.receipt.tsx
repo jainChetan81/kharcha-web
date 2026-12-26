@@ -154,6 +154,8 @@ function Receipt() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const dragRef = useRef<{ x: number; y: number; edge: string } | null>(null);
+  // True after a poll found no job row for this transaction.
+  const noJob = useRef(false);
   const txnId = data?.txn.id;
   const activeDraft = drafts[0];
 
@@ -174,7 +176,16 @@ function Receipt() {
         return;
       }
       misses = 0;
-      if (!result.job) return;
+      // No job row: nothing can change until startRead adds one, and that run starts a new poll.
+      if (!result.job) {
+        noJob.current = true;
+        return clearInterval(timer);
+      }
+      // The first job after "no job" is the one startRead asked for, also when its reply was lost.
+      if (noJob.current) {
+        noJob.current = false;
+        setError(null);
+      }
       setJob({ status: result.job.status, error: result.job.error });
       if (result.job.status === "done") {
         clearInterval(timer);
@@ -358,6 +369,9 @@ function Receipt() {
       setJobRun((run) => run + 1);
     } catch (e) {
       setError(errorText(e, "Couldn't start receipt reading."));
+      // The job row can exist when only the reply is lost. Poll again, but only when no job
+      // existed before: an older finished job must not load over unsaved edits.
+      if (noJob.current) setJobRun((run) => run + 1);
     } finally {
       setBusy(false);
     }
