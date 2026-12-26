@@ -174,7 +174,8 @@ function Receipt() {
         return;
       }
       misses = 0;
-      if (!result.job) return;
+      // No job row: nothing can change until startRead adds one, and that run starts a new poll.
+      if (!result.job) return clearInterval(timer);
       setJob({ status: result.job.status, error: result.job.error });
       if (result.job.status === "done") {
         clearInterval(timer);
