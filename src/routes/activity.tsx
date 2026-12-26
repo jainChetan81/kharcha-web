@@ -370,6 +370,16 @@ function Activity() {
               ) : meaningPending && meaningFailed !== loaded ? (
                 // No text match; the meaning matches are still loading. "Nothing matches" would be wrong here.
                 <Empty text="Looking for similar merchants…" />
+              ) : meaningPending ? (
+                // No text match and the follow-up request failed: the search did not finish.
+                <Empty
+                  text="Couldn’t search similar merchants."
+                  action={
+                    <Button variant="outline" onClick={() => void router.invalidate()}>
+                      Retry
+                    </Button>
+                  }
+                />
               ) : (
                 <Empty
                   text={search.tripId ? "No transactions match this trip with the current filters." : "Nothing matches these filters."}
