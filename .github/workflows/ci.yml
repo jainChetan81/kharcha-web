@@ -42,7 +42,13 @@ jobs:
       - run: railpack prepare . --plan-out railpack-plan.json
       # The runner's own builder (docker driver, containerd image store) writes the image straight to the image store.
       # A docker-container builder needs --load, which packs and copies the whole image again.
-      - run: docker buildx build -t kharcha-ci --build-arg BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v$RAILPACK_VERSION -f railpack-plan.json .
+      # Gives the build the token and URL of the GitHub Actions cache.
+      - uses: crazy-max/ghaction-github-runtime@v3
+      # Layer cache: an unchanged step (apt, mise, npm ci, pip) comes from the cache; a changed input runs the step again.
+      # A manual run (workflow_dispatch) reads no cache, so it is always a full cold build.
+      - run: docker buildx build -t kharcha-ci --build-arg BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v$RAILPACK_VERSION -f railpack-plan.json $CACHE_FROM --cache-to type=gha,scope=image,mode=max,ignore-error=true .
+        env:
+          CACHE_FROM: ${{ github.event_name != 'workflow_dispatch' && '--cache-from type=gha,scope=image' || '' }}
       - name: Runtime tools exist in the image
         run: docker run --rm --entrypoint sh kharcha-ci -c 'tesseract --version | head -1 && curl --version | head -1 && cd /app && .cas/bin/python -I -c "import casparser; print(casparser.__version__)" && test -f scripts/cas-to-json.py'
       # Coolify's healthcheck runs curl inside the container; an unhealthy container gets no Traefik route (503).
