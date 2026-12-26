@@ -436,7 +436,6 @@ assert.notEqual(
   const [card] = await cardBalances(cdb, ["1234"]);
   assert.equal(card?.owed, 5000, "a Not a spend card purchase is still owed on the card");
 }
-console.log("check-db: ok");
 
 {
   const { makeSession, validSession, checkPassword, safeNext, proxyAuth, isSignedIn } = await import("../src/server/auth.ts");
@@ -768,3 +767,4 @@ console.log("check-db: ok");
   });
   assert.equal(parseCardBill("REMINDER! Rs. 4216.00 is overdue on HDFC Bank Credit Card 1111.", "2026-06-02 16:44"), null);
 }
+console.log("check-db: ok");
