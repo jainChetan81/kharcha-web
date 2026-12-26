@@ -447,6 +447,21 @@ try {
       "blob round-trip keeps 768 numbers",
     );
     assert.deepEqual(await merchantsByMeaning(edb, "pharmacy"), ["Apollo Pharmacy"]);
+    // The same word after the 60 s result cache: the stored query vector answers, with no new call.
+    const callsSoFar = calls;
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 61_000;
+      assert.deepEqual(await merchantsByMeaning(edb, "pharmacy"), ["Apollo Pharmacy"]);
+      assert.equal(calls, callsSoFar, "repeat search: query vector reused, no embedding call");
+      // The off switch still wins over a stored vector.
+      Date.now = () => realNow() + 122_000;
+      process.env.KHARCHA_AI = "off";
+      assert.deepEqual(await merchantsByMeaning(edb, "pharmacy"), [], "AI off: stored vector is not used");
+      process.env.KHARCHA_AI = "on";
+    } finally {
+      Date.now = realNow;
+    }
     assert.deepEqual(await fillMissing(edb), { embedded: 0, missing: 0 }, "second run: nothing to embed");
 
     await edb
