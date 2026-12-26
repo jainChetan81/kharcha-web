@@ -10,7 +10,8 @@ const addDays = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-export function nextDue(date: string, cadence: "monthly" | "quarterly" | "yearly" | "weekly", usualDay?: number | null) {
+type Cadence = (typeof recurringSeries.$inferSelect)["cadence"];
+export function nextDue(date: string, cadence: Cadence, usualDay?: number | null) {
   return cadenceDate(date, 1, { cadence, usualDay });
 }
 
@@ -41,11 +42,7 @@ export async function tagTrips(txnIds: number[], db: Db = getDb()): Promise<void
 
 const days = (a: string, b: string) => (Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 864e5;
 const GRACE = 5;
-function cadenceDate(
-  anchor: string,
-  periods: number,
-  s: { cadence: "monthly" | "quarterly" | "yearly" | "weekly"; usualDay?: number | null },
-) {
+function cadenceDate(anchor: string, periods: number, s: { cadence: Cadence; usualDay?: number | null }) {
   if (s.cadence === "weekly") return addDays(anchor, periods * 7);
   const source = new Date(`${ymd(anchor)}T00:00:00Z`);
   const month = source.getUTCMonth() + periods * (s.cadence === "monthly" ? 1 : s.cadence === "quarterly" ? 3 : 12);

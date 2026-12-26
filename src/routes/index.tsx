@@ -176,7 +176,7 @@ function Today() {
                 className="h-full"
                 style={{
                   width: `${item.pct}%`,
-                  background: `var(--color-cat-${ALLOCATION_TOKENS[index % 10]})`,
+                  background: `var(--color-cat-${ALLOCATION_TOKENS[index % ALLOCATION_TOKENS.length]})`,
                 }}
               />
             ))}

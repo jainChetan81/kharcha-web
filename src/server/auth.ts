@@ -45,10 +45,10 @@ function readCookie(request: Request): string | undefined {
     if (part.startsWith(`${COOKIE}=`)) return part.slice(COOKIE.length + 1);
 }
 
-/** Header login from forward-auth proxy (Traefik/Tinyauth). Fails closed unless both env vars are configured. */
-// ponytail: single admin email; upgrade to ADMIN_EMAILS list if multi-user ever needed.
 const digest = (value: string) => crypto.createHash("sha256").update(value).digest();
 
+/** Header login from forward-auth proxy (Traefik/Tinyauth). Fails closed unless both env vars are configured. */
+// ponytail: single admin email; upgrade to ADMIN_EMAILS list if multi-user ever needed.
 export function proxyAuth(request: Request): boolean {
   const secret = process.env.PROXY_SECRET;
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
