@@ -77,12 +77,7 @@ export const getCategoryDeleteCounts = createServerFn({ method: "GET" })
   .validator(z.object({ name, type }))
   .handler(async ({ data }) => {
     const db = getDb();
-    const ofType = data.type === "income" ? eq(transactions.type, "income") : ne(transactions.type, "income");
-    const shared = await db
-      .select({ name: categories.name })
-      .from(categories)
-      .where(and(eq(categories.name, data.name), ne(categories.type, data.type)))
-      .get();
+    const { ofType, shared } = await categoryOwnership(db, data.name, data.type);
     const [txns, budget, rules] = await Promise.all([
       db
         .select({ count: count() })

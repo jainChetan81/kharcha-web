@@ -2,11 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { holdingCsvIssue, holdingCsvRows } from "../../lib/csv.ts";
-import { istToday } from "../../lib/dates.ts";
+import { istToday, realDay } from "../../lib/dates.ts";
 import { getDb } from "../db/client.ts";
 import { holdingTxns, holdings, prices, sipMandates } from "../db/schema.ts";
 import { xirr } from "./xirr.ts";
-import { realDay } from "../../lib/dates.ts";
 
 export type WealthSummary = {
   value: number;
@@ -129,7 +128,7 @@ function wealthBase(rows: Awaited<ReturnType<typeof holdingsWithValue>>) {
 /** Next occurrence of a SIP day-of-month on or after today in IST, clamped to month end (day 31 in Feb gives 28/29). */
 export function nextSipDate(day: number, now = new Date()) {
   const today = istToday(now);
-  const [y, m] = today.split("-").map(Number) as [number, number, number];
+  const [y, m] = today.split("-").map(Number);
   const onMonth = (year: number, monthIndex: number) => {
     const last = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
     return new Date(Date.UTC(year, monthIndex, Math.min(day, last))).toISOString().slice(0, 10);

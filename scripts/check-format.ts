@@ -69,7 +69,6 @@ const offenders = (readdirSync("src", { recursive: true }) as string[])
   .filter((f) => /\.tsx?$/.test(f) && !f.endsWith("lib/format.ts"))
   .filter((f) => banned.test(readFileSync(`src/${f}`, "utf8")));
 assert.deepEqual(offenders, [], "format dates, times and numbers via src/lib/format.ts");
-console.log("check-format: ok");
 assert.equal(aiCost(0), "₹0");
 
 {
@@ -115,3 +114,4 @@ assert.equal(errorText(new Error("Wrong PDF password."), "x"), "Wrong PDF passwo
 assert.equal(errorText(new Error('[\n  { "code": "invalid_type" }\n]'), "Couldn't load."), "Couldn't load.");
 assert.equal(errorText(new Error("Failed to fetch"), "Offline."), "Offline.");
 assert.equal(errorText("nope", "Fallback."), "Fallback.");
+console.log("check-format: ok");

@@ -14,19 +14,17 @@ import { SyncPill } from "../components/sync-pill";
 import { Card, Empty, SectionHead } from "../components/ui";
 import { Treemap } from "../components/treemap";
 import { dayMonth, money, navsOf, overOrLeft, signed, statementOf, thisMonth, weekday } from "../lib/format";
+import { scopeShape } from "../lib/filters";
 import { getTodayData } from "../server/daily/today";
 import { getDigest } from "../server/insights/fns";
 import { getUpcoming } from "../server/plan/fns";
 import { getWealthSummary } from "../server/wealth/fns";
 import { Route as RootRoute } from "./__root";
 
+const ALLOCATION_TOKENS = ["food", "shopping", "transport", "utilities", "entertainment", "home", "health", "sports", "work", "other"];
+
 export const Route = createFileRoute("/")({
-  validateSearch: z.object({
-    month: z
-      .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-      .optional(),
-  }),
+  validateSearch: z.object({ month: scopeShape.shape.month }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) =>
     Promise.all([
@@ -178,7 +176,7 @@ function Today() {
                 className="h-full"
                 style={{
                   width: `${item.pct}%`,
-                  background: `var(--color-cat-${["food", "shopping", "transport", "utilities", "entertainment", "home", "health", "sports", "work", "other"][index % 10]})`,
+                  background: `var(--color-cat-${ALLOCATION_TOKENS[index % 10]})`,
                 }}
               />
             ))}
@@ -190,7 +188,7 @@ function Today() {
                   aria-hidden="true"
                   className="mr-1 inline-block size-1.5 rounded-full align-middle"
                   style={{
-                    background: `var(--color-cat-${["food", "shopping", "transport", "utilities", "entertainment", "home", "health", "sports", "work", "other"][index]})`,
+                    background: `var(--color-cat-${ALLOCATION_TOKENS[index]})`,
                   }}
                 />
                 {item.name} {Math.round(item.pct)}

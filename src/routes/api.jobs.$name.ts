@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/jobs/$name")({
       POST: async ({ request, params }) => {
         const denied = ingestAuth(request);
         if (denied) return denied;
-        const parsed = name.safeParse((params as { name: string }).name);
+        const parsed = name.safeParse(params.name);
         if (!parsed.success) return json({ error: "Unknown job." }, 404);
         try {
           const result = await jobs[parsed.data]();

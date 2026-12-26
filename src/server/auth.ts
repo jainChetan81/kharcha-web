@@ -47,6 +47,8 @@ function readCookie(request: Request): string | undefined {
 
 /** Header login from forward-auth proxy (Traefik/Tinyauth). Fails closed unless both env vars are configured. */
 // ponytail: single admin email; upgrade to ADMIN_EMAILS list if multi-user ever needed.
+const digest = (value: string) => crypto.createHash("sha256").update(value).digest();
+
 export function proxyAuth(request: Request): boolean {
   const secret = process.env.PROXY_SECRET;
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -54,7 +56,6 @@ export function proxyAuth(request: Request): boolean {
   const givenSecret = request.headers.get("x-kharcha-proxy");
   const givenEmail = request.headers.get("remote-email")?.trim().toLowerCase();
   if (!givenSecret || !givenEmail) return false;
-  const digest = (v: string) => crypto.createHash("sha256").update(v).digest();
   return crypto.timingSafeEqual(digest(givenSecret), digest(secret)) && givenEmail === admin;
 }
 
@@ -95,6 +96,5 @@ export function ingestAuth(request: Request): Response | undefined {
   const expected = process.env.INGEST_TOKEN;
   if (!expected || expected.length < 32) return noStoreJson({ error: "Disabled on this server." }, 503);
   const given = request.headers.get("authorization")?.replace(/^Bearer /i, "") ?? "";
-  const digest = (value: string) => crypto.createHash("sha256").update(value).digest();
   if (!given || !crypto.timingSafeEqual(digest(given), digest(expected))) return noStoreJson({ error: "Wrong ingest token." }, 401);
 }

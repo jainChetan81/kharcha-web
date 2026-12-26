@@ -120,28 +120,6 @@
   --color-heat-5: #1f3459;
 }
 
-/* shadcn variables mapped onto the ledger tokens. */
-:root {
-  --background: var(--color-paper);
-  --foreground: var(--color-ink);
-  --card-foreground: var(--color-ink);
-  --popover: var(--color-card);
-  --popover-foreground: var(--color-ink);
-  --primary: var(--color-ink);
-  --primary-foreground: var(--color-on-ink);
-  --secondary: var(--color-sunken);
-  --secondary-foreground: var(--color-ink);
-  --muted: var(--color-sunken);
-  --muted-foreground: var(--color-ink-2);
-  --accent: var(--color-brand-soft);
-  --accent-foreground: var(--color-brand-deep);
-  --destructive: var(--color-over);
-  --border: var(--color-hairline);
-  --input: var(--color-field);
-  --ring: var(--color-brand);
-  --radius: 12px;
-}
-
 .dark {
   --color-paper: #12151c;
   --color-card: #191d26;

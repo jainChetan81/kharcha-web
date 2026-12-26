@@ -4,7 +4,13 @@ import { meta } from "../db/schema.ts";
 import { presets } from "../../lib/ai-models.ts";
 import { istToday } from "../../lib/dates.ts";
 
-const today = () => istToday();
+export const parseJson = (value: string): unknown => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+};
 
 export function aiEnabled(): boolean {
   return process.env.KHARCHA_AI === "on";
@@ -24,7 +30,7 @@ export async function aiConfig(db: Db = getDb()): Promise<AiConfig> {
   const rows = await db
     .select()
     .from(meta)
-    .where(sql`${meta.key} IN ('openrouter_model', 'openrouter_daily_cap', ${`ai_calls_${today()}`})`);
+    .where(sql`${meta.key} IN ('openrouter_model', 'openrouter_daily_cap', ${`ai_calls_${istToday()}`})`);
   const value = new Map(rows.map((row) => [row.key, row.value]));
   const raw = value.get("openrouter_daily_cap");
   const cap = raw ? Number(raw) : 200; // "0" is a real cap: AI off.
@@ -32,7 +38,7 @@ export async function aiConfig(db: Db = getDb()): Promise<AiConfig> {
     // A saved OpenRouter id (from before 9Router) would 403 on the restricted key, so only presets count.
     model: presets.find((m) => m.id === value.get("openrouter_model"))?.id ?? presets[0].id,
     cap: Number.isFinite(cap) && cap >= 0 ? cap : 200,
-    used: Number(value.get(`ai_calls_${today()}`) ?? 0),
+    used: Number(value.get(`ai_calls_${istToday()}`) ?? 0),
   };
 }
 
@@ -51,7 +57,7 @@ export async function callAi(
   const db = options.db ?? getDb();
   const config = await aiConfig(db);
   if (config.used >= config.cap) return { ok: false, reason: "cap" };
-  const callKey = `ai_calls_${today()}`;
+  const callKey = `ai_calls_${istToday()}`;
   await db
     .insert(meta)
     .values({ key: callKey, value: "1" })

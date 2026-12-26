@@ -2,8 +2,6 @@ import { sql } from "drizzle-orm";
 import { blob, check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { CATEGORY_TYPES, HOLDING_KINDS, REIMBURSEMENT_STATUSES, SERIES_KINDS, TXN_TYPES } from "./enums.ts";
 
-export { CATEGORY_TYPES, HOLDING_KINDS, REIMBURSEMENT_STATUSES, SERIES_KINDS, TXN_TYPES };
-
 export const transactions = sqliteTable(
   "transactions",
   {
@@ -50,9 +48,6 @@ export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
-
-export type Txn = typeof transactions.$inferSelect;
-export type TxnType = (typeof TXN_TYPES)[number];
 
 // ---- Design rebuild tables (DESIGN.md §7). ----
 
@@ -318,9 +313,6 @@ export const reimbursementLinks = sqliteTable(
 
 export type Category = typeof categories.$inferSelect;
 export type MerchantRule = typeof merchantRules.$inferSelect;
-export type Trip = typeof trips.$inferSelect;
-export type Series = typeof recurringSeries.$inferSelect;
-export type Holding = typeof holdings.$inferSelect;
 
 /** Ask history: the validated query spec and the answer shown (no raw SMS). */
 export const askLog = sqliteTable("ask_log", {

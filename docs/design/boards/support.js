@@ -74,7 +74,6 @@
         if (typeof fn === 'function') {
           let ev = a.name.slice(2).toLowerCase();
           if (ev === 'change' && (n.localName === 'input' || n.localName === 'textarea')) ev = 'input';
-          if (ev === 'mouseenter') ev = 'mouseenter';
           el.addEventListener(ev, fn);
         }
         continue;

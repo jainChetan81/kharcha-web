@@ -1,17 +1,8 @@
 // Sparkline: plain SVG polyline scaled to its box. Decorative unless a label is given.
-export function Sparkline({
-  values,
-  width = 80,
-  height = 32,
-  color = "var(--color-earn)",
-  label,
-}: {
-  values: number[];
-  width?: number;
-  height?: number;
-  color?: string;
-  label?: string;
-}) {
+const width = 80;
+const height = 32;
+const color = "var(--color-earn)";
+export function Sparkline({ values, label }: { values: number[]; label?: string }) {
   if (values.length < 2) return null;
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;

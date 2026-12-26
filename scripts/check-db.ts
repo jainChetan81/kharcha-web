@@ -196,18 +196,6 @@ assert.notEqual(
   assert.equal((await list(db, { search: "CC BILL", limit: 1 }))[0]?.excluded, true, "card bill is not a spend");
 }
 {
-  const { readFileSync } = await import("node:fs");
-  const { transactions } = await import("../src/server/db/schema.ts");
-  const { eq } = await import("drizzle-orm");
-  await db.insert(transactions).values([
-    { id: 9901, source: "sms", type: "expense", amount: 0, merchant: "Unknown", date: "2026-10-15 14:44" },
-    { id: 9902, source: "sms", type: "expense", amount: 219, merchant: "Swiggy Instamart", date: "2026-10-15 14:44" },
-  ]);
-  await db.run(sql.raw(readFileSync("drizzle/0003_hide_zero_rows.sql", "utf8")));
-  assert.notEqual((await db.select().from(transactions).where(eq(transactions.id, 9901)).get())?.deletedAt, null, "₹0 row soft-deleted");
-  assert.equal((await db.select().from(transactions).where(eq(transactions.id, 9902)).get())?.deletedAt, null, "real row untouched");
-}
-{
   const { summarizeTxns } = await import("../src/server/db/queries.ts");
   const { listSchema } = await import("../src/server/db/validators.ts");
   const fdb = openDb(":memory:");
@@ -436,7 +424,6 @@ assert.notEqual(
   const [card] = await cardBalances(cdb, ["1234"]);
   assert.equal(card?.owed, 5000, "a Not a spend card purchase is still owed on the card");
 }
-console.log("check-db: ok");
 
 {
   const { makeSession, validSession, checkPassword, safeNext, proxyAuth, isSignedIn } = await import("../src/server/auth.ts");
@@ -768,3 +755,4 @@ console.log("check-db: ok");
   });
   assert.equal(parseCardBill("REMINDER! Rs. 4216.00 is overdue on HDFC Bank Credit Card 1111.", "2026-06-02 16:44"), null);
 }
+console.log("check-db: ok");

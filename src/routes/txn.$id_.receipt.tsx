@@ -10,6 +10,7 @@ import { getCategories } from "../server/fns";
 import { deleteAttachment, getReceiptAvailability, getReceiptJob, startReceiptJob, uploadReceipt } from "../server/daily/receipt";
 import { saveReceipt } from "../server/daily/fns";
 import { errorText } from "../lib/error-text";
+import { bytesToBase64 } from "../lib/base64";
 
 type Item = {
   key: string;
@@ -93,6 +94,38 @@ export const Route = createFileRoute("/txn/$id_/receipt")({
 });
 
 const sig = (list: Item[]) => JSON.stringify(list.map(({ key: _key, ...item }) => item));
+const failedReads = new Map([
+  [
+    "not_receipt",
+    {
+      title: "This doesn't look like a bill.",
+      body: "No prices or totals were found. Pick the order summary or invoice instead.",
+      retry: "Try another photo",
+    },
+  ],
+  [
+    "ai_unavailable",
+    {
+      title: "Receipt reading is unavailable right now.",
+      body: "The daily limit is reached or the AI service is down. Your images are saved and you can read them later.",
+      retry: "Try again later",
+    },
+  ],
+  [
+    "unreachable",
+    {
+      title: "Can’t reach your server.",
+      body: "The reading may still finish. Check the connection, then reopen this page.",
+      retry: "Read again",
+    },
+  ],
+]);
+const failedFallback = {
+  title: "Couldn't read this photo.",
+  body: "It's too blurry or dark. Try a sharper photo, or a screenshot of the order page.",
+  retry: "Try another photo",
+};
+const withKey = <T extends object>(item: T) => ({ ...item, key: crypto.randomUUID() });
 
 function Receipt() {
   const data = Route.useLoaderData();
@@ -100,13 +133,7 @@ function Receipt() {
   const router = useRouter();
   const online = useOnline();
   useHoldsInput();
-  const [items, setItems] = useState<Item[]>(() =>
-    (data?.items ?? []).map((item) => ({
-      ...item,
-      key: crypto.randomUUID(),
-      confidence: item.confidence ?? null,
-    })),
-  );
+  const [items, setItems] = useState<Item[]>(() => (data?.items ?? []).map(withKey));
   const [baseline, setBaseline] = useState(() => sig(items));
   // Unsaved item edits block in-app navigation (confirm) and tab close. Read by the blocker, so a ref.
   const dirtyRef = useRef(false);
@@ -154,11 +181,7 @@ function Receipt() {
         await router.invalidate();
         const refreshed = await getDetail({ data: { id: txnId } });
         if (alive && refreshed) {
-          const next = refreshed.items.map((item) => ({
-            ...item,
-            key: crypto.randomUUID(),
-            confidence: item.confidence ?? null,
-          }));
+          const next = refreshed.items.map(withKey);
           setItems(next);
           setBaseline(sig(next));
           setSplit(Boolean(refreshed.splits.length));
@@ -188,12 +211,14 @@ function Receipt() {
     .map((item) => item.name);
   const total = items.reduce((sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0), 0);
   const agrees = Math.abs(total - data.txn.amount) < 0.01;
+  const failedRead = failedReads.get(job?.error ?? "") ?? failedFallback;
   const low = items.filter((item) => item.confidence !== null && item.confidence < 0.7).length;
   const grouped = categories
     .map((category) => ({
       category,
       amount: items.filter((item) => item.category === category).reduce((sum, item) => sum + item.amount, 0),
       rows: items.filter((item) => item.category === category),
+      color: data.categories.find((candidate) => candidate.name === category)?.colorToken ?? "cat-other",
     }))
     .filter((group) => group.rows.length);
   const updateItem = (index: number, patch: Partial<Item>) =>
@@ -230,10 +255,8 @@ function Receipt() {
     setError(null);
     try {
       const bytes = new Uint8Array(await uploadFile.arrayBuffer());
-      let binary = "";
-      for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
       const { id } = await uploadReceipt({
-        data: { transactionId: data.txn.id, mime: uploadFile.type as "image/jpeg" | "application/pdf", base64: btoa(binary) },
+        data: { transactionId: data.txn.id, mime: uploadFile.type as "image/jpeg" | "application/pdf", base64: bytesToBase64(bytes) },
       });
       setFiles((old) => [...old, { id, mime: uploadFile.type }]);
       return true;
@@ -245,7 +268,6 @@ function Receipt() {
     }
   };
   const sendPdf = async (file: File) => {
-    if (file.type !== "application/pdf" || file.size > 8 * 1024 * 1024) return;
     await sendBytes(file);
   };
   const addCropped = async () => {
@@ -570,29 +592,12 @@ function Receipt() {
             )}
             {job?.status === "failed" && (
               <section className="space-y-2 rounded-panel border border-hairline bg-card p-4">
-                <h2 className="m-0 font-serif text-section">
-                  {job.error === "not_receipt"
-                    ? "This doesn't look like a bill."
-                    : job.error === "ai_unavailable"
-                      ? "Receipt reading is unavailable right now."
-                      : job.error === "unreachable"
-                        ? "Can’t reach your server."
-                        : "Couldn't read this photo."}
-                </h2>
-                <p className="m-0 text-control text-ink-2">
-                  {job.error === "not_receipt"
-                    ? "No prices or totals were found. Pick the order summary or invoice instead."
-                    : job.error === "ai_unavailable"
-                      ? "The daily limit is reached or the AI service is down. Your images are saved and you can read them later."
-                      : job.error === "unreachable"
-                        ? "The reading may still finish. Check the connection, then reopen this page."
-                        : "It's too blurry or dark. Try a sharper photo, or a screenshot of the order page."}{" "}
-                  Images stay attached.
-                </p>
+                <h2 className="m-0 font-serif text-section">{failedRead.title}</h2>
+                <p className="m-0 text-control text-ink-2">{failedRead.body} Images stay attached.</p>
                 <Button onClick={addItem}>Enter items by hand</Button>
                 <Button variant="outline" disabled={!online} onClick={() => void startRead()}>
                   <RotateCcw size={16} />
-                  {job.error === "ai_unavailable" ? "Try again later" : job.error === "unreachable" ? "Read again" : "Try another photo"}
+                  {failedRead.retry}
                 </Button>
               </section>
             )}
@@ -645,7 +650,7 @@ function Receipt() {
                             key={group.category}
                             style={{
                               flex: group.amount,
-                              background: `var(--color-${data.categories.find((category) => category.name === group.category)?.colorToken ?? "cat-other"})`,
+                              background: `var(--color-${group.color})`,
                             }}
                           />
                         ))}
@@ -658,7 +663,7 @@ function Receipt() {
                                 aria-hidden
                                 className="size-2 rounded-control"
                                 style={{
-                                  background: `var(--color-${data.categories.find((category) => category.name === group.category)?.colorToken ?? "cat-other"})`,
+                                  background: `var(--color-${group.color})`,
                                 }}
                               />
                               {group.category} <strong>{money(group.amount)}</strong>
@@ -718,10 +723,10 @@ function Receipt() {
                     <div
                       key={item.key}
                       onTouchStart={(event) => {
-                        (event.currentTarget as HTMLDivElement).dataset.touchX = String(event.touches[0]?.clientX ?? 0);
+                        event.currentTarget.dataset.touchX = String(event.touches[0]?.clientX ?? 0);
                       }}
                       onTouchEnd={(event) => {
-                        const start = Number((event.currentTarget as HTMLDivElement).dataset.touchX);
+                        const start = Number(event.currentTarget.dataset.touchX);
                         const end = event.changedTouches[0]?.clientX;
                         if (online && end !== undefined && start - end > 70) deleteItems([item.key]);
                       }}

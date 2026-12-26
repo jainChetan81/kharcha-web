@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { m } from "motion/react";
 import { useState } from "react";
 import { card, money, shortDate } from "../lib/format";
+import type { PickerCategory } from "./category-picker";
 import { Button, Chip } from "./ui";
 
 export type ReviewTxn = {
@@ -13,12 +14,6 @@ export type ReviewTxn = {
   suggestion: string;
   accountLast4: string | null;
   rawText?: string | null;
-};
-
-type Category = {
-  name: string;
-  colorToken: string;
-  type: string;
 };
 
 type Duplicate = {
@@ -38,7 +33,7 @@ export function ReviewDeck({
   onDuplicate,
 }: {
   row: ReviewTxn;
-  categories: Category[];
+  categories: PickerCategory[];
   duplicates: Duplicate[];
   disabled?: boolean;
   onConfirm: (category: string, rule: boolean) => void;

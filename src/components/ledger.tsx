@@ -36,7 +36,7 @@ const label = (t: LedgerTxn) =>
         : (t.category ?? "Other");
 
 /** ReimbursableBadge: U-turn arrow + "₹1,200 back" in brand, on rows with a claim (§5). */
-export function ReimbursableBadge({ amount, className }: { amount?: number; className?: string }) {
+function ReimbursableBadge({ amount, className }: { amount?: number; className?: string }) {
   return (
     <span
       className={cn(

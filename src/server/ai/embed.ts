@@ -6,7 +6,6 @@ import { merchantVectors, transactions } from "../db/schema.ts";
 // Hosted model through 9Router (restricted key `kharcha`). One model per index; a change re-embeds every merchant.
 const MODEL = "openrouter/qwen/qwen3-embedding-8b";
 // Qwen3 embeddings: documents go in plain; queries carry an instruction.
-const DOC = "";
 const QUERY = "Instruct: Given a spending search term, find bank transaction merchants that match it\nQuery: ";
 
 const DIMENSIONS = 768;
@@ -59,11 +58,7 @@ export async function fillMissing(db: Db): Promise<{ embedded: number; missing: 
     );
   for (let i = 0; i < missing.length; i += 64) {
     const names = missing.slice(i, i + 64).map((m) => m.merchant);
-    const vectors = await embed(
-      db,
-      names.map((name) => DOC + name),
-      60_000,
-    );
+    const vectors = await embed(db, names, 60_000);
     if (!vectors) return { embedded: i, missing: missing.length };
     await db
       .insert(merchantVectors)

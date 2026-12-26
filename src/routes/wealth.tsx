@@ -12,6 +12,7 @@ import { SipList } from "../components/sip-list";
 import { getWealth, importHoldingCsv } from "../server/wealth/fns";
 import { importCas } from "../server/wealth/cas";
 import { errorText } from "../lib/error-text";
+import { bytesToBase64 } from "../lib/base64";
 
 export const Route = createFileRoute("/wealth")({
   loader: () => getWealth(),
@@ -118,9 +119,7 @@ function CasSheet({ onClose }: { onClose: () => void }) {
     setSkipped([]);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      let binary = "";
-      for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-      const result = await importCas({ data: { base64: btoa(binary), password } });
+      const result = await importCas({ data: { base64: bytesToBase64(bytes), password } });
       setPassword("");
       void router.invalidate();
       snack(`CAS: ${result.imported.length} funds live${result.skipped.length ? ` · ${result.skipped.length} skipped` : ""}`);

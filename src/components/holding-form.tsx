@@ -111,7 +111,7 @@ export function HoldingForm({ initial, onSave }: { initial?: Values; onSave: (va
       <Segmented
         label="Kind"
         value={value.kind}
-        onChange={(item) => setKind(item as Kind)}
+        onChange={setKind}
         options={[
           { value: "fund", label: "Fund" },
           { value: "nps", label: "NPS" },

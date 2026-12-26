@@ -30,6 +30,25 @@ export const Route = createFileRoute("/txn/$id")({
   component: Detail,
 });
 
+function ClaimSummary({ paid, from, back, claimed }: { paid: number; from: string; back: number; claimed: number }) {
+  return (
+    <dl className="m-0 grid grid-cols-3 gap-2 border-t border-hairline pt-3 text-control">
+      <div>
+        <dt className="text-ink-2">Paid</dt>
+        <dd className="m-0 font-semibold">{money(paid)}</dd>
+      </div>
+      <div>
+        <dt className="text-ink-2">Back from {from}</dt>
+        <dd className="m-0 font-semibold text-earn">{money(back)}</dd>
+      </div>
+      <div>
+        <dt className="text-ink-2">Yours</dt>
+        <dd className="m-0 font-semibold">{money(Math.max(0, paid - claimed))}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function Detail() {
   const data = Route.useLoaderData();
   const navigate = useNavigate();
@@ -153,66 +172,52 @@ function Detail() {
       setBusy(false);
     }
   };
-  const doLink = async (creditId: number) => {
+  const withClaim = async (
+    retry: () => void,
+    send: (current: NonNullable<typeof claim>) => Promise<unknown>,
+    message: string | ((current: NonNullable<typeof claim>) => string),
+  ) => {
     if (!online || !claim || busy) return;
     setBusy(true);
     try {
-      await linkCredit({ data: { reimbursementId: claim.id, creditTransactionId: creditId } });
-      await refresh("Repayment linked.");
+      await send(claim);
+      await refresh(typeof message === "string" ? message : message(claim));
     } catch {
-      saveFailed(() => void doLink(creditId));
+      saveFailed(retry);
     } finally {
       setBusy(false);
     }
   };
-  const doUnlink = async (creditId: number) => {
-    if (!online || !claim || busy) return;
-    setBusy(true);
-    try {
-      await unlinkCredit({ data: { reimbursementId: claim.id, creditTransactionId: creditId } });
-      await refresh("Repayment unlinked.");
-    } catch {
-      saveFailed(() => void doUnlink(creditId));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const doCancel = async () => {
-    if (!online || !claim || busy) return;
-    setBusy(true);
-    try {
-      await cancelReimbursement({ data: { id: claim.id } });
-      await refresh("Claim cancelled.");
-    } catch {
-      saveFailed(() => void doCancel());
-    } finally {
-      setBusy(false);
-    }
-  };
-  const doUndoCancel = async () => {
-    if (!online || !claim || busy) return;
-    setBusy(true);
-    try {
-      await undoCancelReimbursement({ data: { id: claim.id } });
-      await refresh("Claim restored.");
-    } catch {
-      saveFailed(() => void doUndoCancel());
-    } finally {
-      setBusy(false);
-    }
-  };
-  const togglePaid = async () => {
-    if (!online || !claim || busy) return;
-    setBusy(true);
-    try {
-      await markFullyPaid({ data: { id: claim.id, paid: !claim.manualPaid } });
-      await refresh(claim.manualPaid ? "Claim returned to repayment tracking." : "Claim marked fully paid.");
-    } catch {
-      saveFailed(() => void togglePaid());
-    } finally {
-      setBusy(false);
-    }
-  };
+  const doLink = (creditId: number) =>
+    withClaim(
+      () => void doLink(creditId),
+      (current) => linkCredit({ data: { reimbursementId: current.id, creditTransactionId: creditId } }),
+      "Repayment linked.",
+    );
+  const doUnlink = (creditId: number) =>
+    withClaim(
+      () => void doUnlink(creditId),
+      (current) => unlinkCredit({ data: { reimbursementId: current.id, creditTransactionId: creditId } }),
+      "Repayment unlinked.",
+    );
+  const doCancel = () =>
+    withClaim(
+      () => void doCancel(),
+      (current) => cancelReimbursement({ data: { id: current.id } }),
+      "Claim cancelled.",
+    );
+  const doUndoCancel = () =>
+    withClaim(
+      () => void doUndoCancel(),
+      (current) => undoCancelReimbursement({ data: { id: current.id } }),
+      "Claim restored.",
+    );
+  const togglePaid = () =>
+    withClaim(
+      () => void togglePaid(),
+      (current) => markFullyPaid({ data: { id: current.id, paid: !current.manualPaid } }),
+      (current) => (current.manualPaid ? "Claim returned to repayment tracking." : "Claim marked fully paid."),
+    );
 
   const canClaim = txn.type === "expense" && !txn.excluded && !claim;
   const statusTone =
@@ -399,20 +404,7 @@ function Detail() {
               From <strong className="font-medium text-ink">{claim.counterparty}</strong>
               {claim.note ? ` · ${claim.note}` : ""}
             </p>
-            <dl className="m-0 grid grid-cols-3 gap-2 border-t border-hairline pt-3 text-control">
-              <div>
-                <dt className="text-ink-2">Paid</dt>
-                <dd className="m-0 font-semibold">{money(txn.amount)}</dd>
-              </div>
-              <div>
-                <dt className="text-ink-2">Back from {claim.counterparty}</dt>
-                <dd className="m-0 font-semibold text-earn">{money(backTotal)}</dd>
-              </div>
-              <div>
-                <dt className="text-ink-2">Yours</dt>
-                <dd className="m-0 font-semibold">{money(Math.max(0, txn.amount - claim.amount))}</dd>
-              </div>
-            </dl>
+            <ClaimSummary paid={txn.amount} from={claim.counterparty} back={backTotal} claimed={claim.amount} />
             {claimInfo.links.length > 0 && (
               <div>
                 <h3 className="label-muted mb-1">Repayments</h3>
@@ -589,20 +581,7 @@ function Detail() {
             </div>
           )}
           <Field id="claim-note" label="Note (optional)" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} />
-          <dl className="m-0 grid grid-cols-3 gap-2 border-t border-hairline pt-3 text-control">
-            <div>
-              <dt className="text-ink-2">Paid</dt>
-              <dd className="m-0 font-semibold">{money(txn.amount)}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">Back from {counterparty.trim() || "them"}</dt>
-              <dd className="m-0 font-semibold text-earn">{money(amountToClaim)}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">Yours</dt>
-              <dd className="m-0 font-semibold">{money(Math.max(0, txn.amount - amountToClaim))}</dd>
-            </div>
-          </dl>
+          <ClaimSummary paid={txn.amount} from={counterparty.trim() || "them"} back={amountToClaim} claimed={amountToClaim} />
           {!online && <p className="m-0 text-meta text-ink-2">Offline. Connect to save.</p>}
           {claimProblem && (
             <p role="alert" className="m-0 text-control text-over">

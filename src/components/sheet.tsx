@@ -8,14 +8,13 @@ import { cn } from "../lib/cn";
 // Sheets and forms register here so the update prompt never reloads over typed input (§9).
 let busy = 0;
 export const editingNow = () => busy > 0;
-export function useHoldsInput(active = true) {
+export function useHoldsInput() {
   useEffect(() => {
-    if (!active) return;
     busy++;
     return () => {
       busy--;
     };
-  }, [active]);
+  }, []);
 }
 
 export function Sheet({

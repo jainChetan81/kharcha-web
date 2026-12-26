@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { and, asc, desc, eq, gte, lte, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../db/client";
+import { SERIES_KINDS } from "../db/enums";
 import { live, spendByCategory, spendable, spendableSql } from "../db/queries";
 import { cardBalances } from "./cards";
 import { monthSchema } from "../db/validators";
@@ -23,7 +24,7 @@ const id = z.object({ id: z.number().int().positive() });
 const seriesSchema = z.object({
   id: z.number().int().positive().optional(),
   name: z.string().trim().min(1).max(80),
-  kind: z.enum(["subscription", "bill", "sip", "emi", "insurance"]),
+  kind: z.enum(SERIES_KINDS),
   match: z.string().trim().min(2).max(120),
   cadence: z.enum(["monthly", "quarterly", "yearly", "weekly"]),
   usualDay: z.number().int().min(1).max(31).nullable(),
@@ -137,25 +138,19 @@ export const getSeries = createServerFn({ method: "GET" })
     const db = getDb();
     const series = await db.select().from(recurringSeries).where(eq(recurringSeries.id, data.id)).get();
     if (!series) return null;
-    const [occurrences, matching] = await Promise.all([
-      db
-        .select({
-          dueDate: recurringOccurrences.dueDate,
-          status: recurringOccurrences.status,
-          transactionId: recurringOccurrences.transactionId,
-          amount: transactions.amount,
-          date: transactions.date,
-        })
-        .from(recurringOccurrences)
-        .leftJoin(transactions, eq(recurringOccurrences.transactionId, transactions.id))
-        .where(eq(recurringOccurrences.seriesId, data.id))
-        .orderBy(desc(recurringOccurrences.dueDate)),
-      db
-        .select({ n: sql<number>`count(*)` })
-        .from(transactions)
-        .where(sql`${transactions.merchant} like ${`%${series.match.replace("*", "")}%`}`),
-    ]);
-    return { series, occurrences, matching: Number(matching[0]?.n ?? 0) };
+    const occurrences = await db
+      .select({
+        dueDate: recurringOccurrences.dueDate,
+        status: recurringOccurrences.status,
+        transactionId: recurringOccurrences.transactionId,
+        amount: transactions.amount,
+        date: transactions.date,
+      })
+      .from(recurringOccurrences)
+      .leftJoin(transactions, eq(recurringOccurrences.transactionId, transactions.id))
+      .where(eq(recurringOccurrences.seriesId, data.id))
+      .orderBy(desc(recurringOccurrences.dueDate));
+    return { series, occurrences };
   });
 
 export const saveSeries = createServerFn({ method: "POST" })

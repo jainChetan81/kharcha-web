@@ -88,27 +88,33 @@ function Insights() {
     ["Saved", signed(data.waterfall.saved)],
     ["Payments", String(data.bees.length)],
   ];
+  const worthALook = (
+    <>
+      <span className="label-muted">Worth a look · {cards.length}</span>
+      {cards.length ? (
+        cards.map((card) => <InsightCard key={card.id} insight={card} onDismiss={dismiss} />)
+      ) : (
+        <Empty
+          text="Nothing needs a closer look."
+          action={
+            <Link to="/activity" search={scope} className="text-control font-medium text-brand">
+              View activity
+            </Link>
+          }
+        />
+      )}
+    </>
+  );
+  const topMerchants = (
+    <>
+      <SectionHead title="Top merchants" />
+      <MerchantTable rows={data.merchants} scope={scope} />
+    </>
+  );
   const rail = (
     <>
-      <section className="flex flex-col gap-3">
-        <span className="label-muted">Worth a look · {cards.length}</span>
-        {cards.length ? (
-          cards.map((card) => <InsightCard key={card.id} insight={card} onDismiss={dismiss} />)
-        ) : (
-          <Empty
-            text="Nothing needs a closer look."
-            action={
-              <Link to="/activity" search={scope} className="text-control font-medium text-brand">
-                View activity
-              </Link>
-            }
-          />
-        )}
-      </section>
-      <section className="flex flex-col gap-1">
-        <SectionHead title="Top merchants" />
-        <MerchantTable rows={data.merchants} scope={scope} />
-      </section>
+      <section className="flex flex-col gap-3">{worthALook}</section>
+      <section className="flex flex-col gap-1">{topMerchants}</section>
     </>
   );
   return (
@@ -155,21 +161,7 @@ function Insights() {
             </div>
           ))}
         </div>
-        <section className="flex flex-col gap-3 desk:hidden">
-          <span className="label-muted">Worth a look · {cards.length}</span>
-          {cards.length ? (
-            cards.map((card) => <InsightCard key={card.id} insight={card} onDismiss={dismiss} />)
-          ) : (
-            <Empty
-              text="Nothing needs a closer look."
-              action={
-                <Link to="/activity" search={scope} className="text-control font-medium text-brand">
-                  View activity
-                </Link>
-              }
-            />
-          )}
-        </section>
+        <section className="flex flex-col gap-3 desk:hidden">{worthALook}</section>
         <div className="grid gap-7 desk:grid-cols-2">
           <Figure number={1} title={`Where ${period}’s money went`}>
             <Waterfall values={data.waterfall} />
@@ -185,10 +177,7 @@ function Insights() {
           <Figure number={4} title="Six months, same scale">
             <SixMonths rows={data.six} />
           </Figure>
-          <section className="mt-7 desk:mt-0 desk:hidden">
-            <SectionHead title="Top merchants" />
-            <MerchantTable rows={data.merchants} scope={scope} />
-          </section>
+          <section className="mt-7 desk:mt-0 desk:hidden">{topMerchants}</section>
         </div>
       </div>
     </DeskPage>

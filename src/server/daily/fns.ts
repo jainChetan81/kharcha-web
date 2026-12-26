@@ -10,7 +10,6 @@ import { afterWrite } from "../jobs";
 import { parseMessage } from "../parsers/index.ts";
 
 const id = z.object({ id: z.number().int().positive() });
-// Pure: lets the client bundle drop this (and the Drizzle schema) when only validators are used there.
 
 export const getReview = createServerFn({ method: "GET" }).handler(async () => {
   const db = getDb();

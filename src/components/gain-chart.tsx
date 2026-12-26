@@ -6,7 +6,7 @@ export function GainChart({ values, invested }: { values: number[]; invested: nu
   const width = 640;
   const height = 150;
   const points = polylinePoints(values, max, width, 16, height);
-  const line = `${0},${height - (invested / max) * (height - 16)} ${width},${height - (invested / max) * (height - 16)}`;
+  const line = polylinePoints([invested, invested], max, width, 16, height);
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}

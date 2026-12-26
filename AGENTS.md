@@ -14,6 +14,3 @@
 - Rows an agent loads (`parsed_by` `statement` or `splitwise`) and Wealth buys from Kuvera follow README "Rows loaded by an agent". Take a `.backup` first; `reference_number` is the idempotency key.
 - A parser placeholder (`Card Payment`, `UPI Payment`) is not a merchant. When a new SMS layout falls to one, fix the parser in both repos; never rename it with a rule or an alias.
 - Fund values are manual and `kharcha-web-job-prices.timer` is disabled (2026-11-25). Keep `scheme_code` empty unless the owner asks for live prices.
-- Rows an agent loads (`parsed_by` `statement` or `splitwise`) and Wealth buys from Kuvera follow README "Rows loaded by an agent". Take a `.backup` first; `reference_number` is the idempotency key.
-- A parser placeholder (`Card Payment`, `UPI Payment`) is not a merchant. When a new SMS layout falls to one, fix the parser in both repos; never rename it with a rule or an alias.
-- Fund values are manual and `kharcha-web-job-prices.timer` is disabled (2026-11-25). Keep `scheme_code` empty unless the owner asks for live prices.

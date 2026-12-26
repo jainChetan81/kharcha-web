@@ -37,6 +37,31 @@ const tabClass =
 const bare = (p: string) =>
   /^\/(review(?:\/|$)|add|paste|ask|settings|txn\/.+\/(edit|receipt)|plan\/(trips|recurring)\/(new|\d+)|wealth\/(new|\d+\/edit))/.test(p);
 
+function MoreLink({
+  to,
+  path,
+  onNavigate,
+  children,
+}: {
+  to: "/ask" | "/review" | "/paste" | "/settings";
+  path: string;
+  onNavigate: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      className={cn(
+        "flex min-h-11 items-center justify-between rounded-control px-3 text-body",
+        path.startsWith(to) ? "bg-brand-soft font-semibold text-brand-deep" : "text-ink hover:bg-sunken",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export function AppShell({ data, children }: { data: ShellData; children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [moreOpen, setMoreOpen] = useState(false);
@@ -153,50 +178,22 @@ export function AppShell({ data, children }: { data: ShellData; children: ReactN
           {moreOpen && (
             <Sheet title="More" onClose={() => setMoreOpen(false)}>
               <nav aria-label="More" className="flex flex-col gap-1 py-1">
-                <Link
-                  to="/ask"
-                  onClick={() => setMoreOpen(false)}
-                  className={cn(
-                    "flex min-h-11 items-center justify-between rounded-control px-3 text-body",
-                    path.startsWith("/ask") ? "bg-brand-soft font-semibold text-brand-deep" : "text-ink hover:bg-sunken",
-                  )}
-                >
+                <MoreLink to="/ask" path={path} onNavigate={() => setMoreOpen(false)}>
                   <span className="inline-flex items-center gap-1.5">
                     <AiMark />
                     Ask
                   </span>
-                </Link>
-                <Link
-                  to="/review"
-                  onClick={() => setMoreOpen(false)}
-                  className={cn(
-                    "flex min-h-11 items-center justify-between rounded-control px-3 text-body",
-                    path.startsWith("/review") ? "bg-brand-soft font-semibold text-brand-deep" : "text-ink hover:bg-sunken",
-                  )}
-                >
+                </MoreLink>
+                <MoreLink to="/review" path={path} onNavigate={() => setMoreOpen(false)}>
                   <span>Review</span>
                   {data.reviewCount > 0 && <span className="text-meta font-semibold text-brand">{data.reviewCount}</span>}
-                </Link>
-                <Link
-                  to="/paste"
-                  onClick={() => setMoreOpen(false)}
-                  className={cn(
-                    "flex min-h-11 items-center justify-between rounded-control px-3 text-body",
-                    path.startsWith("/paste") ? "bg-brand-soft font-semibold text-brand-deep" : "text-ink hover:bg-sunken",
-                  )}
-                >
+                </MoreLink>
+                <MoreLink to="/paste" path={path} onNavigate={() => setMoreOpen(false)}>
                   <span>Paste SMS</span>
-                </Link>
-                <Link
-                  to="/settings"
-                  onClick={() => setMoreOpen(false)}
-                  className={cn(
-                    "flex min-h-11 items-center justify-between rounded-control px-3 text-body",
-                    path.startsWith("/settings") ? "bg-brand-soft font-semibold text-brand-deep" : "text-ink hover:bg-sunken",
-                  )}
-                >
+                </MoreLink>
+                <MoreLink to="/settings" path={path} onNavigate={() => setMoreOpen(false)}>
                   <span>Settings</span>
-                </Link>
+                </MoreLink>
               </nav>
             </Sheet>
           )}
@@ -206,8 +203,10 @@ export function AppShell({ data, children }: { data: ShellData; children: ReactN
   );
 }
 
-/** Desktop page frame: main column plus a 300px right rail (§5). Rail stacks under main on phones. */
-/** `reserveRail` keeps the 300px column empty when there is no rail, so sibling tabs share one width. */
+/**
+ * Desktop page frame: main column plus a 300px right rail (§5). Rail stacks under main on phones.
+ * `reserveRail` keeps the 300px column empty when there is no rail, so sibling tabs share one width.
+ */
 export function DeskPage({
   children,
   rail,

@@ -12,6 +12,7 @@ import {
   flagTxn,
   getTxn,
   listTxns,
+  live,
   removeTxn,
   restoreTxn,
   setBudget,
@@ -23,7 +24,6 @@ import { transactions, trips } from "./db/schema";
 import { afterWrite } from "./jobs";
 import { withMeaning } from "./ai/embed";
 import { istToday } from "../lib/dates.ts";
-import { live } from "./db/queries";
 
 const id = z.object({ id: z.number().int().positive() });
 
@@ -64,10 +64,11 @@ export const getShell = createServerFn({ method: "GET" }).handler(async () => {
 export const getTransactions = createServerFn({ method: "GET" })
   .validator(listSchema.safeExtend({ limit: z.number().int().min(1).max(500).optional(), withRaw: z.boolean().optional() }))
   .handler(async ({ data }) => {
-    const q = await withMeaning(getDb(), { ...data, limit: data.limit ?? 500 });
-    const rows = await listTxns(getDb(), q);
+    const db = getDb();
+    const q = await withMeaning(db, { ...data, limit: data.limit ?? 500 });
+    const rows = await listTxns(db, q);
     const splits = await splitsByTxnIds(
-      getDb(),
+      db,
       rows.map((r) => r.id),
     );
     return rows.map((r) => ({ ...r, splits: splits[r.id] ?? [] }));
@@ -76,8 +77,9 @@ export const getTransactions = createServerFn({ method: "GET" })
 export const getTransactionSummary = createServerFn({ method: "GET" })
   .validator(listSchema)
   .handler(async ({ data }) => {
-    const q = await withMeaning(getDb(), data);
-    return summarizeTxns(getDb(), q);
+    const db = getDb();
+    const q = await withMeaning(db, data);
+    return summarizeTxns(db, q);
   });
 
 export const getTransaction = createServerFn({ method: "GET" })

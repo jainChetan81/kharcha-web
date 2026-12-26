@@ -1,5 +1,5 @@
 import { aiCost, grouped, ago } from "../lib/format";
-import { presets } from "./model-select";
+import { presets } from "../lib/ai-models";
 
 export function AiProvenance({
   model,
