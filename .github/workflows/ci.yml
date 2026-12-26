@@ -38,10 +38,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v3
       - run: mkdir -p "$HOME/.local/bin" && curl -fsSL https://railpack.com/install.sh | RAILPACK_VERSION=$RAILPACK_VERSION bash -s -- --yes --bin-dir "$HOME/.local/bin"
       - run: railpack prepare . --plan-out railpack-plan.json
-      - run: docker buildx build --load -t kharcha-ci --build-arg BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v$RAILPACK_VERSION -f railpack-plan.json .
+      # The runner's own builder (docker driver, containerd image store) writes the image straight to the image store.
+      # A docker-container builder needs --load, which packs and copies the whole image again.
+      # compression=uncompressed: the image only runs on this runner, so gzip of each layer is wasted time.
+      - run: docker buildx build --output type=image,name=kharcha-ci,compression=uncompressed --build-arg BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v$RAILPACK_VERSION -f railpack-plan.json .
       - name: Runtime tools exist in the image
         run: docker run --rm --entrypoint sh kharcha-ci -c 'tesseract --version | head -1 && curl --version | head -1 && cd /app && .cas/bin/python -I -c "import casparser; print(casparser.__version__)" && test -f scripts/cas-to-json.py'
       # Coolify's healthcheck runs curl inside the container; an unhealthy container gets no Traefik route (503).
